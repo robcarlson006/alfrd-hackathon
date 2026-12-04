@@ -47,7 +47,7 @@ def main() -> int:
 
     lines = [
         f"[context-recall:{event_name}] branch={branch}",
-        "Rules: deterministic Decimal/cents math only; no /Users/ paths; FinOps UI tokens only.",
+        "Rules: deterministic Decimal/cents math only; portable paths only; FinOps UI tokens only.",
     ]
 
     if state_path.is_file():

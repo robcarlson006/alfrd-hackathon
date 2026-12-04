@@ -6,7 +6,7 @@
 ## Review Checklist
 1. **Deterministic Financial Math**: Flag any `float` used for amounts, rates, or totals, or any LLM prompt asked to sum/subtract numbers.
 2. **Auditability**: Confirm every state change emits a structured audit event.
-3. **Security & Portability**: Flag any hardcoded secrets, `.env` edits, or `/Users/` paths.
+3. **Security & Portability**: Flag any hardcoded secrets, `.env` edits, or absolute user home paths.
 4. **UI Compliance**: Flag any purple/cyan gradients, neon cards, emoji headers, or missing `tabular-nums` on numbers.
 5. **Test Coverage**: Verify unit tests cover edge cases and pass.
 

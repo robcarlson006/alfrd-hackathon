@@ -12,6 +12,6 @@ Checklist:
 2. **Production Viability (£1,000 Bounty Bar)**: Clear audit trail, error handling, real data flow, zero hardcoded demo fakes.
 3. **Institutional FinOps UI**: Does it look like Wise/Ramp/Mercury, or does it have AI-slop gradients/emojis?
 4. **2-Minute Demo Readiness**: Can a user go from raw input -> reconciliation/action -> verifiable audit output in under 90 seconds with zero manual setup?
-5. **Security & Portability**: No secrets, no `/Users/` paths, clean git status.
+5. **Security & Portability**: No secrets, no hardcoded home paths, clean git status.
 
 Output a crisp PASS/FAIL scorecard with exact file:line fixes for every issue.

@@ -14,7 +14,7 @@
 1. **Deterministic Financial Math**: NEVER let an LLM perform arithmetic. Use Python `decimal.Decimal` (with explicit rounding) or integer minor units (cents/pence/lamports) for every ledger entry, reconciliation, fee, and total.
 2. **Auditability First**: Every automated match, exception, or state transition must emit a structured audit record (`source_id`, `rule_or_confidence`, `delta`, `timestamp`, `actor`).
 3. **No Secrets in Git**: Never commit `.env` or raw API keys. Reference `${ENV_VAR}` placeholders in `.mcp.json` and `.env.example`.
-4. **Portable Paths Only**: Never hardcode user home directories (`/Users/...`). Use `$CLAUDE_PROJECT_DIR` or repo-relative paths.
+4. **Portable Paths Only**: Never hardcode user home directories (e.g. macOS/Linux absolute home paths). Use `$CLAUDE_PROJECT_DIR` or repo-relative paths.
 5. **Institutional FinOps UI**: Follow `docs/UI-DESIGN-SYSTEM.md` and `templates/fintech-tokens.css` (Wise / Ramp / Stripe / Linear / Mercury aesthetic). Ban purple/cyan gradients, neon cards, emoji headers, and mocked placeholder numbers.
 
 ## 3. Repository Map
