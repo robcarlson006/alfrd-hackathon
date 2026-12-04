@@ -1,0 +1,38 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+.next/
+dist/
+build/
+.turbo/
+
+# Databases & Local State
+*.db
+*.sqlite
+*.sqlite3
+.worktrees/
+
+# Logs
+*.log
+npm-debug.log*
