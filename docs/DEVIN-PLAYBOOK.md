@@ -7,7 +7,7 @@
 | :--- | :--- | :--- |
 | Core reconciliation engine & live UI | **Claude Code / Codex** | Tight interactive feedback loop, instant local preview |
 | Messy CSV/PDF ingestion & normalizers | **Devin Max** | Self-contained, well-tested, easy to specify via `SPEC.md` |
-| n8n / ElevenLabs / Solana adapters | **Devin Max** | Bounded API wrapper + dry-run mocks |
+| n8n / ElevenLabs adapters | **Devin Max** | Bounded API wrapper + dry-run mocks |
 | Edge-case test suites & PR review | **Devin Max** | Runs autonomously in background while duo builds |
 
 ## 2. The 4-Part Devin Dispatch Contract

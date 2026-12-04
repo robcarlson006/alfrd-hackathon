@@ -5,13 +5,11 @@
 ## 1. Mission & Compliance
 - **Event**: ALFRD Hackathon — *"Building the Financial Infrastructure of Tomorrow"* (Dec 5, 2026 @ University of Westminster).
 - **Zero Pre-Built Product Code**: This repo is a clean starter kit. All product code must be built during the hackathon.
-- **Tracks**:
-  1. **ALFRD Track (Agents in the Middle)**: Reconciliations, invoice/PO matching, month-end close, financial reporting.
-  2. **Payments / Solana Track (Money That Moves)**: Programmable settlement, stablecoin/treasury rails, real-time FX/payouts.
-  3. **Side Challenges**: ElevenLabs Creator (voice/audio), n8n Cloud Pro (workflow automation).
+- **Track (Locked)**: **ALFRD Track — Agents in the Middle (Autonomous Finance Operations)**: Reconciliations, invoice/PO matching, month-end close, financial reporting.
+- **Side Challenges**: ElevenLabs Creator (voice/audio), n8n Cloud Pro (workflow automation).
 
 ## 2. Hard Engineering Rules (Non-Negotiable)
-1. **Deterministic Financial Math**: NEVER let an LLM perform arithmetic. Use Python `decimal.Decimal` (with explicit rounding) or integer minor units (cents/pence/lamports) for every ledger entry, reconciliation, fee, and total.
+1. **Deterministic Financial Math**: NEVER let an LLM perform arithmetic. Use Python `decimal.Decimal` (with explicit rounding) or integer minor units (cents/pence) for every ledger entry, reconciliation, fee, and total.
 2. **Auditability First**: Every automated match, exception, or state transition must emit a structured audit record (`source_id`, `rule_or_confidence`, `delta`, `timestamp`, `actor`).
 3. **No Secrets in Git**: Never commit `.env` or raw API keys. Reference `${ENV_VAR}` placeholders in `.mcp.json` and `.env.example`.
 4. **Portable Paths Only**: Never hardcode user home directories (e.g. macOS/Linux absolute home paths). Use `$CLAUDE_PROJECT_DIR` or repo-relative paths.
@@ -23,7 +21,7 @@
 - `.claude/` — Token-optimized Claude Code settings, hooks, subagents, and slash commands.
 - `.codex/` — Codex CLI `0.171.0` config (`gpt-6.2-sol`, `gpt-6-luna`, `gpt-6.2-astra`) and role TOMLs.
 - `.devin/playbooks/` & `docs/DEVIN-PLAYBOOK.md` — Devin Max autonomous worker playbooks and dispatch rules.
-- `docs/JUDGES-AND-STRATEGY.md` — Judge profiles (McKinsey, Wise, Kickstart, Solana, Meta), rubric, and submission checklist.
+- `docs/JUDGES-AND-STRATEGY.md` — Judge profiles (ALFRD / Sammi Teki, McKinsey, Wise, Kickstart, Meta), rubric, and submission checklist.
 - `docs/DUO-WORKFLOW.md` — Two-developer parallel git worktree workflow (`scripts/worktree.sh`).
 - `docs/UI-DESIGN-SYSTEM.md` & `templates/fintech-tokens.css` — FinOps design tokens and component rules.
 - `scripts/verify-setup.py` — Starter kit integrity & compliance verifier.

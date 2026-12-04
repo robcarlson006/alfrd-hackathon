@@ -1,7 +1,7 @@
 # Playbook: Third-Party Integration Worker (Devin Max)
 
 ## When to Use
-- Connecting external APIs/perks: **n8n Cloud Pro** webhooks, **ElevenLabs Creator** voice briefs/alerts, **Solana** devnet/mainnet RPC settlement, or **GitHub** PR automation.
+- Connecting external APIs/perks: **n8n Cloud Pro** webhooks, **ElevenLabs Creator** voice briefs/alerts, or **GitHub** PR automation.
 
 ## Required Guardrails
 1. Read `AGENTS.md` and `SPEC.md` before writing code.

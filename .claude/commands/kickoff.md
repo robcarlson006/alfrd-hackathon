@@ -6,7 +6,7 @@ Run a fast, structured hackathon kickoff:
 
 1. Read `docs/JUDGES-AND-STRATEGY.md`, `SPEC.md`, and `.memory/state.md`.
 2. Ask the user (concisely, 1-2 questions max) to confirm:
-   - Track: **ALFRD Track (Agents in the Middle)** or **Payments/Solana Track (Money That Moves)**
+   - Track: **ALFRD Track — Agents in the Middle (Autonomous Finance Operations)** (locked)
    - Side challenges: **ElevenLabs**, **n8n**, or **none**
    - Exact 1-sentence problem & demo dataset
 3. Update `SPEC.md` with the locked problem, architecture, data contracts, duo ownership split, and 2-minute demo script.
