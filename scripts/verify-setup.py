@@ -72,6 +72,22 @@ SECRET_PATTERNS = [
 # Built dynamically so this script does not trigger its own portability scan.
 FORBIDDEN_HOME_PREFIX = "/" + "Users" + "/"
 
+IGNORED_DIRS = {
+    ".git",
+    ".worktrees",
+    ".venv",
+    "venv",
+    "node_modules",
+    "dist",
+    "build",
+    "__pycache__",
+    ".pytest_cache",
+    ".next",
+    ".mypy_cache",
+}
+
+SKIPPED_FILENAMES = {".env", ".env.local"}
+
 
 def check_files(errors: list[str]) -> None:
     for rel in REQUIRED_FILES:
@@ -137,21 +153,25 @@ def check_toml(errors: list[str]) -> None:
 
 
 def check_portability_and_secrets(errors: list[str]) -> None:
-    for path in REPO_ROOT.rglob("*"):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(REPO_ROOT)
-        if ".git" in rel.parts or ".worktrees" in rel.parts:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-        if FORBIDDEN_HOME_PREFIX in text:
-            errors.append(f"Hardcoded home path '{FORBIDDEN_HOME_PREFIX}' found in {rel}")
-        for pat in SECRET_PATTERNS:
-            if pat.search(text):
-                errors.append(f"Potential secret matching {pat.pattern} found in {rel}")
+    for root, dirnames, filenames in os.walk(REPO_ROOT):
+        dirnames[:] = [d for d in dirnames if d not in IGNORED_DIRS]
+        root_path = Path(root)
+        for filename in filenames:
+            if filename in SKIPPED_FILENAMES:
+                continue
+            path = root_path / filename
+            if not path.is_file():
+                continue
+            rel = path.relative_to(REPO_ROOT)
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            if FORBIDDEN_HOME_PREFIX in text:
+                errors.append(f"Hardcoded home path '{FORBIDDEN_HOME_PREFIX}' found in {rel}")
+            for pat in SECRET_PATTERNS:
+                if pat.search(text):
+                    errors.append(f"Potential secret matching {pat.pattern} found in {rel}")
 
 
 def check_executables_and_hooks(errors: list[str]) -> None:
