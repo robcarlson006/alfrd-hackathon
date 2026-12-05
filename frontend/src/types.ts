@@ -122,3 +122,12 @@ export type PriceAuditLine = {
   variance: string;
   overcharge: boolean;
 };
+
+export type PracticeRisk = 'critical' | 'high' | 'medium' | 'low';
+export type PracticeClient = {
+  id: string;
+  name: string;
+  deadline: string | null;
+  obligation?: string;
+  risk: PracticeRisk;
+};

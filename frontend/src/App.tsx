@@ -1,5 +1,5 @@
 import {
-  ArrowDownToLine, AudioLines, ChartNoAxesCombined, CircleCheck, PanelTop, ShieldCheck,
+  ArrowDownToLine, AudioLines, ChartNoAxesCombined, CircleCheck, PanelTop, ShieldCheck, UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -7,6 +7,7 @@ import { ApiOfflineError, liveApi } from './api';
 import { ConnectionNotice, ExceptionDrawer, ExceptionQueue, IngestDiff, Kpis, VatDrawer, VatReturn } from './Close';
 import { createDemoApi } from './demo';
 import { CalibrationProof, FilingChecklist, FilingExports } from './PreFiling';
+import { PracticeQueue } from './PracticeQueue';
 import { AuditTrail, PocketFD, TrustShield } from './secondary';
 import type { BoxNumber, CloseSummary, ConsoleApi, Decision, ExceptionItem, IngestResult } from './types';
 import { Badge, ErrorNotice, Loading, Money } from './ui';
@@ -16,6 +17,7 @@ const tabs = [
   { id: 'shield', label: 'Trust Shield', Icon: ShieldCheck },
   { id: 'advise', label: 'Pocket FD', Icon: ChartNoAxesCombined },
   { id: 'audit', label: 'Audit Trail', Icon: AudioLines },
+  { id: 'practice', label: 'Practice Queue', Icon: UsersRound },
 ] as const;
 type Tab = (typeof tabs)[number]['id'];
 type Source = { api: ConsoleApi; mode: 'live' | 'demo' };
@@ -239,6 +241,10 @@ export default function App() {
           {source && tab === 'shield' && <TrustShield key={source.mode} api={source.api} />}
           {source && tab === 'advise' && <PocketFD key={source.mode} api={source.api} />}
           {source && tab === 'audit' && <AuditTrail key={source.mode} api={source.api} revision={revision} />}
+          {tab === 'practice' && <PracticeQueue key={source?.mode} onOpenClose={() => {
+            setTab('close');
+            document.getElementById('tab-close')?.focus();
+          }} />}
         </div>
       </main>
       {showProof && calibration && <CalibrationProof calibration={calibration} offline={source?.mode === 'demo'} onClose={() => setShowProof(false)} />}
