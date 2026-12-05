@@ -406,3 +406,8 @@ def test_pdf_document_links_einvoice_mismatch(report):
     [mis] = [f for f in report.findings if f.code == "einvoice_mismatch"]
     [doc] = [d for d in report.documents if d.invoice_id == "BCI-5512" and d.document_kind == "pdf"]
     assert mis.id in doc.finding_ids
+
+
+def test_mismatch_does_not_instruct_payment(report):
+    [mis] = [f for f in report.findings if f.code == "einvoice_mismatch"]
+    assert "Pay the" not in mis.details and "verified liability" in mis.details

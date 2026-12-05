@@ -371,7 +371,8 @@ def audit_price_lists(client_dir: Path | str | None = None, *, start: date = Q3_
                 delta_gross_gbp=_q(d_net + d_vat), price_list_code=None, price_list_file=None, price_list_line=None,
                 title=f"{inv_id}: PDF total £{pdf.total} != Peppol e-invoice total £{xml.total}",
                 details=f"PDF {pdf.source_file} totals £{pdf.total} (VAT £{pdf.vat_amount}); verified Peppol UBL "
-                        f"{xml.source_file} totals £{xml.total} (VAT £{xml.vat_amount}). Pay the e-invoice amount.")
+                        f"{xml.source_file} totals £{xml.total} (VAT £{xml.vat_amount}). Treat the e-invoice amount "
+                        f"as the verified liability and check any payment already made against it.")
             findings.append(f)
             for i, d in enumerate(documents):
                 if d.invoice_id == inv_id and d.document_kind == "pdf" and d.source_file == pdf.source_file:
