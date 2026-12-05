@@ -1,10 +1,16 @@
 import type {
-  ConsoleApi, PqcTamperResult, PqcVerifyResult, PriceAuditLine, SignOffResult,
+  ConsoleApi, PqcTamperResult, PqcVerifyResult, PracticeClient, PriceAuditLine, SignOffResult,
 } from './types';
 
 export class ApiOfflineError extends Error {
   constructor() {
     super('The CloseOS API is unreachable.');
+  }
+}
+
+export class ApiHttpError extends Error {
+  constructor(path: string, readonly status: number) {
+    super(`The API returned HTTP ${status} for ${path.split('?')[0]}.`);
   }
 }
 
@@ -22,7 +28,7 @@ async function requestResponse(path: string, options?: RequestInit): Promise<Res
   }
 
   if (!response.ok) {
-    throw new Error(`The API returned HTTP ${response.status} for ${path.split('?')[0]}.`);
+    throw new ApiHttpError(path, response.status);
   }
   return response;
 }
@@ -148,4 +154,39 @@ export async function fetchPqcBundle(): Promise<Blob> {
     headers: { Accept: 'application/json' },
   });
   return response.blob();
+}
+
+function practiceClient(value: unknown): PracticeClient {
+  if (!isRecord(value)) throw new Error('The API returned an invalid practice client.');
+  const id = value.client_id ?? value.client_slug ?? value.id ?? value.slug;
+  const name = value.client_name ?? value.name ?? value.client;
+  const deadline = value.next_hmrc_deadline ?? value.next_deadline ?? value.deadline ?? value.due_date ?? null;
+  const obligation = value.obligation ?? value.deadline_type;
+  const riskValue = value.risk_level ?? value.risk;
+  const risk = typeof riskValue === 'string' ? riskValue.trim().toLowerCase() : undefined;
+  const date = typeof deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(deadline)
+    ? new Date(deadline) : undefined;
+
+  if (typeof name !== 'string' || !name.trim() || (deadline !== null && (
+    !date || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(deadline as string)
+  ))) {
+    throw new Error('The API returned an invalid practice client name or deadline.');
+  }
+  if (risk !== 'critical' && risk !== 'high' && risk !== 'medium' && risk !== 'low') {
+    throw new Error('The API returned an invalid practice risk level.');
+  }
+  return {
+    id: typeof id === 'string' && id.trim() ? id.trim() : name.trim(),
+    name: name.trim(),
+    deadline: date ? date.toISOString().slice(0, 10) : null,
+    obligation: typeof obligation === 'string' && obligation.trim() ? obligation.trim() : undefined,
+    risk,
+  };
+}
+
+export async function fetchPracticeQueue(signal?: AbortSignal): Promise<PracticeClient[]> {
+  const payload = await request<unknown>('/practice/queue', { signal });
+  const clients = isRecord(payload) ? payload.clients ?? payload.queue : payload;
+  if (!Array.isArray(clients)) throw new Error('The API did not return a practice queue.');
+  return clients.map(practiceClient);
 }
