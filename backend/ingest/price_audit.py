@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -373,6 +373,9 @@ def audit_price_lists(client_dir: Path | str | None = None, *, start: date = Q3_
                 details=f"PDF {pdf.source_file} totals £{pdf.total} (VAT £{pdf.vat_amount}); verified Peppol UBL "
                         f"{xml.source_file} totals £{xml.total} (VAT £{xml.vat_amount}). Pay the e-invoice amount.")
             findings.append(f)
+            for i, d in enumerate(documents):
+                if d.invoice_id == inv_id and d.document_kind == "pdf" and d.source_file == pdf.source_file:
+                    documents[i] = replace(d, finding_ids=d.finding_ids + (f.id,))
     over = _overcharges(findings)
     return PriceAuditReport(
         period=f"{start.isoformat()}..{end.isoformat()}", price_lists=tuple(price_lists),
