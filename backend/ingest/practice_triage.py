@@ -191,7 +191,7 @@ _ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixt
              "nineteenth": 19, "twentieth": 20, "thirtieth": 30}
 _MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july",
                                        "august", "september", "october", "november", "december"), start=1)}
-_NUM_AMOUNT_RE = re.compile(r"£\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)")
+_NUM_AMOUNT_RE = re.compile(r"£\s?(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)")
 _WORD_AMOUNT_RE = re.compile(
     r"\b((?:(?:" + "|".join(sorted(set(_ONES) | set(_SCALES) - {"k"}, key=len, reverse=True))
     + r")(?:[\s-]+(?:and[\s-]+)?)?)+)(?=\s|$|[,.!?])", re.IGNORECASE)
