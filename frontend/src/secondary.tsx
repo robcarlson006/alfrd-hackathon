@@ -1,3 +1,4 @@
+import { chronologicalAudit } from './filing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { FileText, LockKeyhole, Play } from 'lucide-react';
@@ -477,8 +478,7 @@ export function AuditTrail({ api, revision = 0 }: ApiProps & { revision?: number
     }
   }
 
-  const events = resource?.value ? [...resource.value].sort((a, b) =>
-    new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()) : undefined;
+  const events = resource?.value ? chronologicalAudit(resource.value) : undefined;
 
   return <>
     <header className="page-heading"><div><h1>Audit Trail</h1><p>Review close activity and play the morning briefing</p></div></header>

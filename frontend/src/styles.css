@@ -321,3 +321,46 @@ summary { cursor: pointer; font-weight: 590; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+.calibration-button { border: 1px solid transparent; min-height: 28px; }
+.calibration-button:hover { border-color: currentColor; }
+.proof-modal {
+  width: min(670px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.proof-modal::backdrop { background: color-mix(in srgb, var(--ink-primary) 23%, transparent); }
+.proof-status { padding: 12px 18px; }
+.proof-table tbody tr { cursor: default; }
+.proof-table th[scope='row'] { font-weight: 560; }
+.proof-table th .box-number { margin-right: 5px; }
+.proof-zero { color: var(--accent-emerald); }
+.proof-variance { color: var(--status-crimson); }
+.proof-sources { padding: 12px 18px 15px; border-top: 1px solid var(--border-hairline); color: var(--ink-secondary); font-size: 12px; }
+.proof-sources p + p { margin-top: 4px; }
+.filing-heading-tools { display: flex; align-items: flex-end; gap: 18px; }
+.filing-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.filing-exports .notice { margin: 6px 0 0; }
+.filing-checklist { margin-bottom: 16px; }
+.filing-checklist header { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--border-hairline); }
+.filing-checklist header svg { color: var(--accent-emerald); }
+.filing-checklist h2 { font-size: 13px; }
+.filing-checklist ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.filing-checklist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: start; padding: 10px 12px; }
+.filing-checklist li + li { border-left: 1px solid var(--border-hairline); }
+.checklist-name { font-weight: 610; font-size: 12px; }
+.checklist-detail { grid-column: 1 / -1; color: var(--ink-secondary); font-size: 11px; }
+@media (max-width: 1040px) {
+  .filing-checklist li { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .filing-heading-tools { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .filing-heading-tools .period-label { text-align: left; }
+  .filing-checklist ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filing-checklist li:nth-child(odd) { border-left: 0; }
+  .filing-checklist li:nth-child(n + 3) { border-top: 1px solid var(--border-hairline); }
+}

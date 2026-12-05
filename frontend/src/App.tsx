@@ -6,6 +6,7 @@ import type { KeyboardEvent } from 'react';
 import { ApiOfflineError, liveApi } from './api';
 import { ConnectionNotice, ExceptionDrawer, ExceptionQueue, IngestDiff, Kpis, VatDrawer, VatReturn } from './Close';
 import { createDemoApi } from './demo';
+import { CalibrationProof, FilingChecklist, FilingExports } from './PreFiling';
 import { AuditTrail, PocketFD, TrustShield } from './secondary';
 import type { BoxNumber, CloseSummary, ConsoleApi, Decision, ExceptionItem, IngestResult } from './types';
 import { Badge, ErrorNotice, Loading, Money } from './ui';
@@ -28,6 +29,7 @@ async function loadSnapshot(api: ConsoleApi, included: boolean): Promise<Snapsho
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('close');
+  const [showProof, setShowProof] = useState(false);
   const [source, setSource] = useState<Source>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [included, setIncluded] = useState(false);
@@ -172,10 +174,11 @@ export default function App() {
           <div className="bar-actions">
             <span className="bar-period num">Q3 2026</span>
             {calibration && (
-              <Badge tone={calibration.exact_match ? 'matched' : 'mismatch'}>
+              <button type="button" aria-haspopup="dialog" onClick={() => setShowProof(true)}
+                className={`badge calibration-button finops-badge-${calibration.exact_match ? 'matched' : 'mismatch'}`}>
                 {calibration.exact_match && <CircleCheck size={13} aria-hidden="true" />}
                 {calibration.exact_match ? 'Q2 Calibrated:' : 'Q2 Calibration mismatch:'} <Money value={calibration.computed_net_vat} />
-              </Badge>
+              </button>
             )}
             <button type="button" className="button primary ingest-button" disabled={disabled || included || !snapshot} onClick={() => { void ingest(); }}>
               {included ? <CircleCheck size={15} aria-hidden="true" /> : <ArrowDownToLine size={15} aria-hidden="true" />}
@@ -213,13 +216,19 @@ export default function App() {
           {tab === 'close' && <>
             <header className="page-heading">
               <div><h1>Close &amp; VAT return</h1><p>Larkhall Coffee Roasters Ltd</p></div>
-              <div className="period-label"><span>VAT period</span><strong className="num">Sep–Nov 2026</strong></div>
+              <div className="filing-heading-tools">
+                <div className="period-label"><span>VAT period</span><strong className="num">Sep–Nov 2026</strong></div>
+                {snapshot && source && <FilingExports key={source.mode} api={source.api} vat={snapshot.summary.vat_return}
+                  offline={source.mode === 'demo'} disabled={disabled || Boolean(failure?.refresh)} />}
+              </div>
             </header>
             {snapshot && <>
               {changed && <IngestDiff result={changed.result} previousBox4={changed.box4} previousOpen={changed.open} currentBox4={
                 busy === 'ingest' || failure?.refresh ? undefined : snapshot.summary.vat_return.boxes.find(box => box.box === 4)?.amount_gbp
               } />}
               <Kpis data={snapshot.summary.kpis} />
+              {source && <FilingChecklist api={source.api} included={included} summary={snapshot.summary}
+                exceptions={snapshot.exceptions} revision={revision} refreshing={busy === 'ingest' || Boolean(failure?.refresh)} />}
               <div className="close-grid">
                 <VatReturn vat={snapshot.summary.vat_return} onSelect={box => setSelection({ type: 'vat', box: box.box })} />
                 <ExceptionQueue items={snapshot.exceptions} busy={disabled || Boolean(failure?.refresh)} activeId={busy}
@@ -232,6 +241,7 @@ export default function App() {
           {source && tab === 'audit' && <AuditTrail key={source.mode} api={source.api} revision={revision} />}
         </div>
       </main>
+      {showProof && calibration && <CalibrationProof calibration={calibration} offline={source?.mode === 'demo'} onClose={() => setShowProof(false)} />}
       {source && selectedBox && <VatDrawer box={selectedBox} api={source.api} included={included}
         key={`${source.mode}-${selectedBox.box}-${included}`} onClose={() => setSelection(undefined)} />}
       {selectedException && <ExceptionDrawer item={selectedException} onClose={() => setSelection(undefined)} />}

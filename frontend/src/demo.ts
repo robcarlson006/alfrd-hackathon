@@ -60,6 +60,7 @@ const saleEvidence: Evidence[] = [
     id: 'LCR-1273', date: '2026-11-26', counterparty: 'Halfmoon Coffee Bar',
     channel: 'Export invoice', net_gbp: '3135.26', vat_gbp: '0.00', vat_rate: '0%',
     uk_rule: 'VAT Notice 703',
+    verified_waybill: client + '/exports/Dashline_Waybill_LCR-1273.pdf',
     source_file: client + '/sales-invoices/LCR-1273.pdf', source_row: 'Page 1, VAT summary',
     snippet: 'Direct export to Brooklyn · US$4,200.00 at 1.3396 USD/GBP · £3,135.26 · waybill DL-AWB-202611-1273',
   },

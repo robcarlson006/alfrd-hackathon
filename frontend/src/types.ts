@@ -10,13 +10,18 @@ export type CloseSummary = {
     bank_closing_gbp: string;
   };
   vat_return: { period_key: string; boxes: VatBox[] };
-  q2_calibration: { expected_net_vat: string; computed_net_vat: string; exact_match: boolean };
+  q2_calibration: {
+    expected_net_vat: string; computed_net_vat: string; exact_match: boolean;
+    computed_boxes?: Partial<Record<BoxNumber, string>>;
+  };
+  pre_filing_checks?: Partial<Record<'bank_reconciled' | 'vat_split_verified' | 'export_waybills_verified' | 'security_cleared', boolean>>;
 };
 export type Evidence = {
   id: string; date: string; counterparty: string; channel: string;
   net_gbp: string; vat_gbp: string; vat_rate: string | number; uk_rule: string;
   source_file: string; source_row: number | string; snippet: string;
   receipt_image_url?: string;
+  verified_waybill?: string;
 };
 export type Decision = 'approve' | 'flag' | 'chase';
 export type ExceptionItem = {
