@@ -133,7 +133,8 @@ def parse_peppol_xml(path: Path | str) -> ParsedInvoice:
             warnings.append(f"line nets {s} != LineExtensionAmount {line_total}")
     subtotal = m(totals, "cbc:TaxExclusiveAmount", "TaxExclusiveAmount")
     vat = m(root, "cac:TaxTotal/cbc:TaxAmount", "TaxAmount")
-    total = m(totals, "cbc:PayableAmount", "PayableAmount") or m(totals, "cbc:TaxInclusiveAmount", "TaxInclusiveAmount")
+    payable = m(totals, "cbc:PayableAmount", "PayableAmount")
+    total = payable if payable is not None else m(totals, "cbc:TaxInclusiveAmount", "TaxInclusiveAmount")
     if subtotal is not None and vat is not None and total is not None:
         incl = m(totals, "cbc:TaxInclusiveAmount", "TaxInclusiveAmount")
         if incl is not None and subtotal + vat != incl:
