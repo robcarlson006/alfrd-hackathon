@@ -25,6 +25,7 @@ Input summary dict (all money as decimal strings, ints or Decimal; floats are re
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
@@ -367,7 +368,8 @@ def build_working_papers(summary: Mapping[str, Any]):
 
 def default_filename(summary: Mapping[str, Any]) -> str:
     label, _, _, end = _period(summary)
-    return f"Larkhall Working Papers {label} {end:%b %Y}.xlsx"
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "_", label).strip() or "Q"
+    return f"Larkhall Working Papers {safe} {end:%b %Y}.xlsx"
 
 
 def export_working_papers(summary: Mapping[str, Any], out_path: Path | str) -> Path:

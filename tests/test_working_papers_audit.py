@@ -371,3 +371,11 @@ def test_summary_text_is_never_written_as_formula(tmp_path):
     for cell in (wb["W5 Queries"]["C4"], wb["W5 Queries"]["F4"], wb["W3 Purchases"]["A4"]):
         assert cell.data_type == "s" and cell.value.startswith("=")
     assert wb["W3 Purchases"]["B5"].data_type == "f"
+
+
+def test_default_filename_cannot_escape_export_dir(tmp_path):
+    s = {"period": "../../evil/Q3"}
+    name = default_filename(s)
+    assert "/" not in name and "\\" not in name and ".." not in name
+    out = export_working_papers(s, tmp_path)
+    assert out.parent == tmp_path
