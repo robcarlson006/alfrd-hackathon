@@ -317,7 +317,7 @@ def query_rows(s: Mapping[str, Any], raised_default: str) -> list[dict[str, Any]
         rows.append({
             "raised": e.get("raised", raised_default), "item": f"{e.get('code', e.get('id', ''))}: {e['title']}{amt}",
             "asked_how": e.get("asked_how", "CloseOS exception queue"),
-            "answered": e.get("answered", raised_default if answered else None),
+            "answered": e.get("answered") or ("Resolved (date not recorded)" if answered else None),
             "resolution": "; ".join(str(x) for x in (f"Status: {e.get('status', 'open')}", e.get("evidence"),
                                                       e.get("suggested_action")) if x),
         })

@@ -22,7 +22,7 @@ from backend.ingest.price_audit import (  # noqa: E402
 )
 from backend.ingest.working_papers_export import (  # noqa: E402
     HEADER_FILL, SHEETS, WorkingPapersError, build_working_papers, default_filename, export_working_papers,
-    load_summary, money, vat_boxes,
+    load_summary, money, query_rows, vat_boxes,
 )
 
 PACK = ROOT / "data" / "keane-keith-pack"
@@ -387,3 +387,8 @@ def test_box5_label_reflects_repayment():
     assert b5["amount"] == D("150.00") and "reclaim" in b5["label"]
     s["vat_return"]["boxes"][1]["amount_gbp"] = "40.00"
     assert "to pay" in vat_boxes(s)[5]["label"]
+
+
+def test_resolved_exception_without_date_is_not_given_one():
+    rows = query_rows({"exceptions": [{"id": "EX-9", "title": "T", "status": "approved"}]}, "05/12/2026")
+    assert rows[0]["answered"] == "Resolved (date not recorded)"
