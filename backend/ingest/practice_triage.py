@@ -287,10 +287,10 @@ def _claims(units: list[str], year: int) -> list[dict[str, Any]]:
 
 
 def _find_bank_line(lines: list[dict[str, Any]], client: str, amount: Decimal, on: date | None) -> dict | None:
-    for l in lines:
-        if l.get("client") == client and l["amount_gbp"] == amount and (on is None or l["date"] == on.isoformat()):
-            return l
-    return None
+    """The single bank line matching client, amount and (if known) date; None when absent or ambiguous."""
+    hits = [l for l in lines if l.get("client") == client and l["amount_gbp"] == amount
+            and (on is None or l["date"] == on.isoformat())]
+    return hits[0] if len(hits) == 1 else None
 
 
 def lie_detector(email_path: Path | str, transcript_path: Path | str, *, client_slug: str = "jordan-lee",

@@ -253,6 +253,23 @@ def test_lie_detector_reads_grouped_and_ungrouped_amounts(tmp_path, text):
     assert [f["amount"] for f in flags] == ["3000.00"]
 
 
+def test_undated_claims_only_link_an_unambiguous_bank_line(tmp_path):
+    email = tmp_path / "assistant.eml"
+    email.write_text(
+        "From: assistant@jordanlee.test\nSubject: Re\nDate: Tue, 01 Dec 2026 09:14:00 +0000\n"
+        "Content-Type: text/plain; charset=\"utf-8\"\nContent-Transfer-Encoding: 8bit\n\n"
+        "1. £3,000.00 from J LEE is a client payment. Please record it as income.\n", encoding="utf-8")
+    note = tmp_path / "note.txt"
+    note.write_text("The three grand, that's not a client, that was my own savings.", encoding="utf-8")
+    line = {"client": "jordan-lee", "amount_gbp": Decimal("3000.00"), "description": "FPI J LEE",
+            "type": "other", "_line": 1}
+    one = [dict(line, id="a", date="2026-11-06")]
+    two = one + [dict(line, id="b", date="2026-11-20")]
+    flag = pt.lie_detector(email, note, bank_lines=one, now=NOW)[0]
+    assert flag["transaction_date"] is None and flag["bank_line"]["id"] == "a"
+    assert pt.lie_detector(email, note, bank_lines=two, now=NOW)[0]["bank_line"] is None
+
+
 def test_other_clients_have_no_critical_flags(by_slug):
     assert all(not e["flags"] for s, e in by_slug.items() if s != "jordan-lee")
 
