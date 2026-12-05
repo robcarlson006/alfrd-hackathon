@@ -1,4 +1,4 @@
-import type { ConsoleApi } from './types';
+import type { ConsoleApi, PriceAuditLine } from './types';
 
 export class ApiOfflineError extends Error {
   constructor() {
@@ -6,7 +6,7 @@ export class ApiOfflineError extends Error {
   }
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function requestResponse(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, { cache: 'no-store', ...options });
@@ -22,6 +22,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(`The API returned HTTP ${response.status} for ${path.split('?')[0]}.`);
   }
+  return response;
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await requestResponse(path, options);
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
     throw new Error(`The API returned an unexpected response for ${path.split('?')[0]}.`);
   }
@@ -59,3 +64,64 @@ export const liveApi: ConsoleApi = {
   audit: () => request('/audit-log'),
   briefing: () => post('/voice/briefing'),
 };
+
+const workbookMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export async function fetchWorkingPapers(): Promise<Blob> {
+  const response = await requestResponse('/exports/working-papers.xlsx', {
+    headers: { Accept: workbookMime },
+  });
+  const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (contentType !== workbookMime && contentType !== 'application/octet-stream') {
+    throw new Error('The API did not return an Excel workbook.');
+  }
+  const workbook = await response.blob();
+  const header = new Uint8Array(await workbook.slice(0, 4).arrayBuffer());
+  if (header.length < 4 || header[0] !== 0x50 || header[1] !== 0x4b || header[2] !== 3 || header[3] !== 4) {
+    throw new Error('The workbook download is incomplete or invalid.');
+  }
+  return workbook;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readText(row: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  throw new Error(`A supplier price audit line is missing ${keys[0]}.`);
+}
+
+function readPrice(row: Record<string, unknown>, ...keys: string[]): string {
+  const amount = readText(row, ...keys);
+  if (!/^-?\d+(\.\d+)?$/.test(amount)) throw new Error('The API returned an invalid price audit amount.');
+  return amount;
+}
+
+function parsePriceAuditLine(value: unknown): PriceAuditLine {
+  if (!isRecord(value)) throw new Error('The API returned an invalid supplier price audit line.');
+  const variance = readPrice(value, 'variance_gbp', 'unit_variance_gbp', 'variance');
+  const status = typeof value.status === 'string' ? value.status.trim().toLowerCase() : undefined;
+  if (status && status !== 'pass' && status !== 'overcharge' && status !== 'overcharged') {
+    throw new Error('The API returned an unknown supplier price audit status.');
+  }
+  return {
+    supplier: readText(value, 'supplier', 'supplier_name'),
+    invoiceId: readText(value, 'invoice_id', 'invoice_number'),
+    description: readText(value, 'line_description', 'description', 'item'),
+    agreedUnitPrice: readPrice(value, 'agreed_unit_price_gbp', 'agreed_unit_price', 'expected_unit_price_gbp'),
+    billedUnitPrice: readPrice(value, 'billed_unit_price_gbp', 'billed_unit_price', 'actual_unit_price_gbp'),
+    variance,
+    overcharge: status ? status !== 'pass' : !variance.startsWith('-') && /[1-9]/.test(variance),
+  };
+}
+
+export async function fetchPriceAudit(signal?: AbortSignal): Promise<PriceAuditLine[]> {
+  const payload = await request<unknown>('/security/price-audit', { signal });
+  const lines = isRecord(payload) ? payload.lines ?? payload.rows : payload;
+  if (!Array.isArray(lines)) throw new Error('The API did not return a supplier price audit list.');
+  return lines.map(parsePriceAuditLine);
+}

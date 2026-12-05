@@ -1,4 +1,5 @@
 import { chronologicalAudit } from './filing';
+import { SupplierPriceAudit } from './SupplierPriceAudit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { FileText, LockKeyhole, Play } from 'lucide-react';
@@ -120,12 +121,15 @@ export function TrustShield({ api }: ApiProps) {
   const { resource, retry } = useResource(load);
   return <>
     <header className="page-heading"><div><h1>Trust Shield</h1><p>Quarantine and payment verification</p></div></header>
-    <section className="secondary-stack" aria-label="Quarantine">
-      {!resource && <Loading label="Loading security alerts" />}
-      {resource?.error !== undefined && <ErrorNotice error={resource.error} retry={retry} />}
-      {resource?.value?.map((alert) => <ThreatCard key={alert.id} alert={alert} />)}
-      {resource?.value?.length === 0 && <div className="finops-card secondary-body">No quarantined records.</div>}
-    </section>
+    <div className="secondary-stack">
+      <section className="secondary-stack" aria-label="Quarantine">
+        {!resource && <Loading label="Loading security alerts" />}
+        {resource?.error !== undefined && <ErrorNotice error={resource.error} retry={retry} />}
+        {resource?.value?.map((alert) => <ThreatCard key={alert.id} alert={alert} />)}
+        {resource?.value?.length === 0 && <div className="finops-card secondary-body">No quarantined records.</div>}
+      </section>
+      <SupplierPriceAudit />
+    </div>
   </>;
 }
 

@@ -1,6 +1,7 @@
 import { Download, ListChecks, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { auditCsv, calibrationRows, downloadFile, hmrcJson } from './filing';
+import { ApiOfflineError, fetchWorkingPapers } from './api';
+import { auditCsv, calibrationRows, downloadBlob, downloadFile, hmrcJson } from './filing';
 import type { CloseSummary, ConsoleApi, Evidence, ExceptionItem, SecurityAlert } from './types';
 import { Badge, ErrorNotice, Money } from './ui';
 
@@ -56,6 +57,9 @@ export function FilingExports({ api, vat, offline, disabled }: {
   api: ConsoleApi; vat: CloseSummary['vat_return']; offline: boolean; disabled: boolean;
 }) {
   const [busy, setBusy] = useState(false);
+  const [workbook, setWorkbook] = useState<
+    { status: 'loading' | 'offline' | 'downloaded' } | { status: 'error'; error: unknown }
+  >();
   const [error, setError] = useState<unknown>();
   const prefix = offline ? 'offline-demo-' : '';
   function exportVat() {
@@ -78,12 +82,32 @@ export function FilingExports({ api, vat, offline, disabled }: {
       setBusy(false);
     }
   }
+  async function exportWorkbook() {
+    setWorkbook({ status: 'loading' });
+    try {
+      const file = await fetchWorkingPapers();
+      downloadBlob('Q3-working-papers.xlsx', file);
+      setWorkbook({ status: 'downloaded' });
+    } catch (cause) {
+      setWorkbook(cause instanceof ApiOfflineError
+        ? { status: 'offline' }
+        : { status: 'error', error: cause });
+    }
+  }
   return (
     <div className="filing-exports">
       <div className="filing-buttons">
         <button type="button" className="button" disabled={disabled} onClick={exportVat}><Download size={14} aria-hidden="true" />Export HMRC VAT JSON</button>
         <button type="button" className="button" disabled={busy || disabled} onClick={() => { void exportAudit(); }}><Download size={14} aria-hidden="true" />{busy ? 'Preparing audit CSV…' : 'Export Audit CSV'}</button>
+        <button type="button" className="button" disabled={disabled || workbook?.status === 'loading'} onClick={() => { void exportWorkbook(); }}>
+          <Download size={14} aria-hidden="true" />{workbook?.status === 'loading' ? 'Preparing working papers…' : 'Download Q3 Working Papers (.xlsx)'}
+        </button>
       </div>
+      {workbook?.status === 'offline' && <div className="notice offline-notice" role="status">
+        <Badge tone="warning">Offline</Badge> Working papers are available when the live API reconnects.
+      </div>}
+      {workbook?.status === 'downloaded' && <div className="notice success-notice" role="status">Q3 working papers download started.</div>}
+      {workbook?.status === 'error' && <ErrorNotice error={workbook.error} />}
       {error !== undefined && <ErrorNotice error={error} />}
     </div>
   );

@@ -78,3 +78,13 @@ export interface ConsoleApi {
   audit(): Promise<AuditEvent[]>;
   briefing(): Promise<Briefing>;
 }
+
+export type PriceAuditLine = {
+  supplier: string;
+  invoiceId: string;
+  description: string;
+  agreedUnitPrice: string;
+  billedUnitPrice: string;
+  variance: string;
+  overcharge: boolean;
+};

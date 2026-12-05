@@ -89,7 +89,11 @@ export function auditCsv(events: readonly AuditEvent[]): string {
 }
 
 export function downloadFile(filename: string, mimeType: string, body: string) {
-  const url = URL.createObjectURL(new Blob([body], { type: mimeType }));
+  downloadBlob(filename, new Blob([body], { type: mimeType }));
+}
+
+export function downloadBlob(filename: string, file: Blob) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

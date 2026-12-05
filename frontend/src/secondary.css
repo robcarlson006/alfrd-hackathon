@@ -224,3 +224,15 @@
   .security-comparison { gap: 7px; }
   .security-record { padding: 10px; }
 }
+
+.price-audit-table { min-width: 690px; }
+.price-audit-table :is(td, th) { padding-block: 8px; }
+.price-audit-invoice { display: block; color: var(--ink-secondary); font-size: 11px; }
+.price-audit-variance { color: var(--status-crimson); font-weight: 650; }
+.price-audit-offline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 18px;
+}
