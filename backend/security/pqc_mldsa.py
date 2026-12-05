@@ -75,7 +75,7 @@ def _normalize(value: Any, path: str = "$") -> Any:
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise CanonicalJSONError(f"non-finite Decimal at {path}")
-        return str(value)
+        return format(value, "f")
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, datetime):
