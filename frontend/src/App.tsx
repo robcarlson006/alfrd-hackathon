@@ -1,5 +1,5 @@
 import {
-  ArrowDownToLine, AudioLines, ChartNoAxesCombined, CircleCheck, PanelTop, ShieldCheck, UsersRound,
+  ArrowDownToLine, AudioLines, ChartNoAxesCombined, CircleCheck, Mic, PanelTop, ShieldCheck, UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -9,6 +9,7 @@ import { createDemoApi } from './demo';
 import { CalibrationProof, FilingChecklist, FilingExports } from './PreFiling';
 import { PracticeQueue } from './PracticeQueue';
 import { AuditTrail, PocketFD, TrustShield } from './secondary';
+import { VoicePanel } from './VoicePanel';
 import type { BoxNumber, CloseSummary, ConsoleApi, Decision, ExceptionItem, IngestResult } from './types';
 import { Badge, ErrorNotice, Loading, Money } from './ui';
 
@@ -32,6 +33,7 @@ async function loadSnapshot(api: ConsoleApi, included: boolean): Promise<Snapsho
 export default function App() {
   const [tab, setTab] = useState<Tab>('close');
   const [showProof, setShowProof] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [source, setSource] = useState<Source>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [included, setIncluded] = useState(false);
@@ -182,6 +184,9 @@ export default function App() {
                 {calibration.exact_match ? 'Q2 Calibrated:' : 'Q2 Calibration mismatch:'} <Money value={calibration.computed_net_vat} />
               </button>
             )}
+            <button type="button" className="button" aria-haspopup="dialog" disabled={!source} onClick={() => setVoiceOpen(true)}>
+              <Mic size={15} aria-hidden="true" />Talk to CloseOS
+            </button>
             <button type="button" className="button primary ingest-button" disabled={disabled || included || !snapshot} onClick={() => { void ingest(); }}>
               {included ? <CircleCheck size={15} aria-hidden="true" /> : <ArrowDownToLine size={15} aria-hidden="true" />}
               {busy === 'ingest' ? 'Ingesting This Week…' : included ? 'This Week ingested' : 'Ingest This Week (1–4 Dec)'}
@@ -247,6 +252,7 @@ export default function App() {
           }} />}
         </div>
       </main>
+      {voiceOpen && source && <VoicePanel key={source.mode} offline={source.mode === 'demo'} onClose={() => setVoiceOpen(false)} />}
       {showProof && calibration && <CalibrationProof calibration={calibration} offline={source?.mode === 'demo'} onClose={() => setShowProof(false)} />}
       {source && selectedBox && <VatDrawer box={selectedBox} api={source.api} included={included}
         key={`${source.mode}-${selectedBox.box}-${included}`} onClose={() => setSelection(undefined)} />}
