@@ -413,3 +413,9 @@ def test_pdf_document_links_einvoice_mismatch(report):
 def test_mismatch_does_not_instruct_payment(report):
     [mis] = [f for f in report.findings if f.code == "einvoice_mismatch"]
     assert "Pay the" not in mis.details and "verified liability" in mis.details
+
+
+def test_default_box5_label_follows_box_values_in_excel(tmp_path):
+    s = {"vat_return": {"boxes": [{"box": 1, "amount_gbp": "100.00"}, {"box": 4, "amount_gbp": "250.00"}]}}
+    ws = openpyxl.load_workbook(export_working_papers(s, tmp_path / "wp.xlsx"))["W4 VAT Return"]
+    assert ws["B8"].data_type == "f" and ws["B8"].value.startswith("=IF(C7>C6,")

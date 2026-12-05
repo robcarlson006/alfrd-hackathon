@@ -296,7 +296,10 @@ def _w4(ws, s: Mapping[str, Any], key: str, start: date, end: date) -> None:
         r = n + 3
         b = boxes[n]
         ws.cell(row=r, column=1, value=f"Box {n}")
-        _text(ws.cell(row=r, column=2), b["label"])
+        if n == 5 and b["label"] in (VAT_BOX_LABELS[5], BOX5_RECLAIM_LABEL):
+            ws.cell(row=r, column=2).value = f'=IF(C7>C6,"{BOX5_RECLAIM_LABEL}","{VAT_BOX_LABELS[5]}")'
+        else:
+            _text(ws.cell(row=r, column=2), b["label"])
         if n == 3:
             _num(ws.cell(row=r, column=3), "=C4+C5")
         elif n == 5:
