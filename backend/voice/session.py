@@ -136,7 +136,10 @@ class VoiceSessionService:
     # ------------------------------------------------------------------ auth
     def _locked_out(self, caller: str, now: float) -> bool:
         recent = [t for t in self._failures.get(caller, []) if now - t < LOCKOUT_S]
-        self._failures[caller] = recent
+        if recent:
+            self._failures[caller] = recent
+        else:
+            self._failures.pop(caller, None)
         return len(recent) >= MAX_FAILED_ATTEMPTS
 
     def create_session(self, caller_id: str, pin: str, *, channel: str = "browser") -> tuple[VoiceSession, str]:
@@ -149,7 +152,8 @@ class VoiceSessionService:
                 raise VoiceAuthError("Too many failed attempts. Try again later.")
             pin_ok = hmac.compare_digest(_sha256(pin or ""), self._pin_hash)
             if caller not in self.allowed_callers or not pin_ok:
-                self._failures.setdefault(caller, []).append(now)
+                if caller in self.allowed_callers:  # unknown IDs can never log in; tracking them only grows memory
+                    self._failures.setdefault(caller, []).append(now)
                 # Same message for unknown caller and wrong PIN: do not reveal which factor failed.
                 raise VoiceAuthError("Caller could not be verified.")
             self._failures.pop(caller, None)

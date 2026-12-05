@@ -57,7 +57,7 @@ Small-business accounting sits in a messy middle: raw bank downloads, platform p
 ├── demo/                            # Automated 2-minute demo narration, capture & Remotion pipeline
 ├── docs/CloseOS-Interactive-Guide.pdf # 6-page Daymark-style clickable product guide
 ├── data/keane-keith-pack/           # Keane & Keith synthetic accounting dataset (CC BY 4.0)
-└── tests/                           # 10 automated pytest suites (582 tests)
+└── tests/                           # 10 automated pytest suites (409 tests)
 ```
 
 ---
@@ -67,7 +67,10 @@ Small-business accounting sits in a messy middle: raw bank downloads, platform p
 Requires **Python 3.10+** and **Node.js 18+**. Run from the repository root:
 
 ```bash
-# 1. Run full backend & integration test suite (verified: 582 passed, 0 failed)
+# 0. Install backend dependencies
+python3 -m pip install -r requirements.txt
+
+# 1. Run full backend & integration test suite (verified: 409 passed, 0 failed)
 python3 -m pytest
 
 # 2. Build institutional FinOps console (TypeScript + Vite)

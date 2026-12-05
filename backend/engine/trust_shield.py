@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
 
 from backend.ingest.price_audit import audit_price_lists
@@ -184,10 +185,14 @@ def scan_bec(period_dir: Path = Q3_DIR) -> list[SecurityAlert]:
 
 
 # --------------------------------------------------------------------------- price list audit
+# The data pack does not change while the API runs; re-auditing the PDFs on every request cost ~80 ms.
+_price_report = lru_cache(maxsize=None)(audit_price_lists)
+
+
 def scan_price_variance(period_dir: Path = Q3_DIR) -> list[SecurityAlert]:
     if not (period_dir / "price-lists").is_dir():
         return []
-    report = audit_price_lists(period_dir)
+    report = _price_report(period_dir)
     ordered = sorted(report.findings, key=lambda f: (0 if f.code == "price_variance" else 1, f.id))
     alerts = []
     for idx, f in enumerate(ordered, 1):

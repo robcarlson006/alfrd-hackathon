@@ -7,6 +7,7 @@ Run from the repo root:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import subprocess
@@ -500,6 +501,8 @@ def _twilio_env(monkeypatch):
     monkeypatch.setenv("TWILIO_PHONE_NUMBER", "+447700900000")
     monkeypatch.setenv("PUBLIC_BASE_URL", PUBLIC_BASE)
     monkeypatch.setenv("VOICE_PHONE_CALLERS", f"{FIONA_PHONE}={FIONA}")
+    monkeypatch.setenv("VOICE_PIN_HASH", hashlib.sha256(PIN.encode()).hexdigest())
+    main.reset_voice_state()  # the session service reads VOICE_PIN_HASH when it is built
 
 
 def _twilio_post(client, path, params, token=TWILIO_TOKEN):
@@ -516,6 +519,30 @@ class TestCriterion12DeliveryPath:
     def test_status_declares_telephone_when_configured(self, client, monkeypatch):
         _twilio_env(monkeypatch)
         assert client.get("/api/voice/status").json()["delivery_path"] == "telephone"
+
+    def test_failed_logins_from_unknown_callers_are_not_kept(self):
+        svc = VoiceSessionService(clock=lambda: 1000.0)
+        for i in range(50):
+            with pytest.raises(Exception):
+                svc.create_session(f"stranger{i}@example.test", "0000")
+        assert svc._failures == {}
+
+    def test_telephone_stays_off_with_the_dev_pin(self, client, monkeypatch):
+        _twilio_env(monkeypatch)
+        monkeypatch.delenv("VOICE_PIN_HASH")
+        main.reset_voice_state()
+        assert client.get("/api/voice/status").json()["telephony_configured"] is False
+        params = {"CallSid": "CA1", "From": FIONA_PHONE, "Digits": PIN}
+        assert _twilio_post(client, "/api/voice/telephony/inbound", params).status_code == 503
+
+    def test_public_tunnel_reaches_only_telephony(self, client, monkeypatch):
+        _twilio_env(monkeypatch)
+        tunnel = {"Host": "assure.example.test"}
+        assert client.post("/api/audit/sign-off", json={"reviewer": "Fiona Keane"}, headers=tunnel).status_code == 404
+        assert client.get("/api/close/summary", headers=tunnel).status_code == 404
+        assert client.get("/api/files/firm/hmrc-api/vat-return-26A2-larkhall.json", headers=tunnel).status_code == 404
+        assert client.post("/api/voice/telephony/status", data={}, headers=tunnel).status_code == 403  # reached, unsigned
+        assert client.get("/api/close/summary").status_code == 200  # local/LAN host unaffected
 
     def test_signature_follows_twilio_recipe(self):
         # Twilio: base64(HMAC-SHA1(auth_token, url + concat(sorted(key + value)))).

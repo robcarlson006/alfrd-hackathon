@@ -165,8 +165,9 @@ class TestExceptions:
         assert exc["EXC-SEC-BE-4289"].status == "open"
         assert exc["EXC-SEC-BCI-5549"].status == "flagged"
         assert exc["EXC-PRICE-PM-2026-1018"].amount_gbp == D("192.00")
-        assert exc["EXC-PRICE-BCI-5512"].amount_gbp == D("720.00")
-        assert exc["EXC-PRICE-BCI-5512-2"].amount_gbp == D("720.00")
+        # BCI-5512's £720 is raised once (as the e-invoice mismatch), not once per price-audit finding.
+        assert [e.id for e in exc.values() if e.target_ref == "BCI-5512"] == ["EXC-EINV-BCI-5512"]
+        assert exc["EXC-EINV-BCI-5512"].amount_gbp == D("720.00")
 
     def test_required_fields(self, exc):
         for e in exc.values():

@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 import openpyxl  # noqa: E402
 
-from backend.ingest.bank_lloyds import parse_lloyds_csv  # noqa: E402
+from backend.engine.loaders import read_bank_file  # noqa: E402
 from backend.ingest.price_audit import (  # noqa: E402
     audit_price_lists, findings_as_queries, match_item, parse_price_list,
 )
@@ -180,13 +180,13 @@ def test_findings_as_queries(report):
 def _bank_months() -> list[dict]:
     months = []
     for m in ("2026-09", "2026-10", "2026-11"):
-        txns = parse_lloyds_csv(CLIENT / "bank" / f"{m}.csv")
+        txns = read_bank_file(str(CLIENT / "bank" / f"{m}.csv"))
         first, last = txns[0], txns[-1]
-        money_in = sum((t.amount_gbp for t in txns if t.amount_gbp > 0), D("0.00"))
-        money_out = -sum((t.amount_gbp for t in txns if t.amount_gbp < 0), D("0.00"))
-        months.append({"month": m, "opening_gbp": str(first.balance_gbp - first.amount_gbp),
+        money_in = sum((t.credit for t in txns), D("0.00"))
+        money_out = sum((t.debit for t in txns), D("0.00"))
+        months.append({"month": m, "opening_gbp": str(first.balance - first.amount),
                        "money_in_gbp": str(money_in), "money_out_gbp": str(money_out),
-                       "ledger_balance_gbp": str(last.balance_gbp)})
+                       "ledger_balance_gbp": str(last.balance)})
     return months
 
 

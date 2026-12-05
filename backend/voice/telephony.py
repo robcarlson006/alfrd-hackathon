@@ -1,6 +1,7 @@
 """Twilio telephone adapter for ASSURE Voice (optional delivery path).
 
-Enabled only when TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER are all set; otherwise the
+Enabled only when TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER, PUBLIC_BASE_URL and
+VOICE_PIN_HASH are all set; otherwise the
 API routes return 503 and the demo uses the browser fallback (POST /api/voice/ask).
 
 Security (docs/ASSURE-VOICE.md §7):
@@ -24,7 +25,8 @@ from xml.sax.saxutils import escape
 from .query_service import AssureQueryService
 from .session import VoiceAuthError, VoiceScopeError, VoiceSessionService
 
-REQUIRED_ENV = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER")
+# PUBLIC_BASE_URL is required so the API can fence the tunnel to the telephony webhooks (backend/api/main.py).
+REQUIRED_ENV = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "PUBLIC_BASE_URL")
 TERMINAL_CALL_STATUSES = frozenset({"completed", "busy", "failed", "no-answer", "canceled"})
 MAX_SAY_CHARS = 1500
 
@@ -64,7 +66,8 @@ class TwilioWebhookAdapter:
         return (src.get(key) or "").strip()
 
     def configured(self) -> bool:
-        return all(self._get(k) for k in REQUIRED_ENV)
+        # Never answer the phone with the published dev PIN: VOICE_PIN_HASH must be set.
+        return all(self._get(k) for k in REQUIRED_ENV) and not self.sessions.using_dev_pin
 
     # ------------------------------------------------------------------ signature
     @staticmethod

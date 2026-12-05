@@ -19,9 +19,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ingest import (  # noqa: E402
-    IngestError, find_duplicate_hashes, ingest_larkhall, new_events_since, parse_eml, parse_invoice_pdf,
-    parse_lloyds_csv, parse_money, parse_peppol_xml, parse_stripe_csv, parse_tillpoint_csv, parse_transcript,
-    parse_whatsapp_chat, payout_totals, this_week_new_whatsapp,
+    IngestError, new_events_since, parse_eml, parse_invoice_pdf, parse_money, parse_peppol_xml, parse_transcript,
+    parse_whatsapp_chat,
 )
 from backend.ingest.eml import bank_change_signal  # noqa: E402
 from backend.integrations import ConfigError, ElevenLabsClient, N8nClient, build_morning_briefing_script  # noqa: E402
@@ -39,7 +38,20 @@ needs_pack = pytest.mark.skipif(not CLIENT.is_dir(), reason="Keane & Keith data 
 
 @pytest.fixture(scope="module")
 def bundles():
-    return ingest_larkhall()
+    return {scope: _scope_records(d) for scope, d in (("clients", CLIENT), ("worked-examples", WORKED), ("this-week", WEEK))}
+
+
+def _scope_records(d: Path) -> dict[str, list]:
+    """Every remaining parser over one scope folder (the VAT engine reads bank/Stripe/till via backend.engine.loaders)."""
+    g = lambda pattern: sorted(d.glob(pattern))  # noqa: E731
+    return {
+        "e_invoices": [parse_peppol_xml(p) for p in g("bills/e-invoices/*.xml")],
+        "pdf_invoices": [parse_invoice_pdf(p) for p in g("bills/*.pdf") + g("sales-invoices/*.pdf")
+                         + g("exports/Commercial_Invoice*.pdf")],
+        "emails": [parse_eml(p) for p in g("email/*.eml")],
+        "whatsapp": [e for p in g("whatsapp/*/_chat.txt") for e in parse_whatsapp_chat(p)],
+        "transcripts": [parse_transcript(p) for p in g("transcripts/*.txt")],
+    }
 
 
 def _assert_no_float(value, path="record"):
@@ -90,8 +102,7 @@ def test_every_record_has_provenance_and_no_floats(bundles):
     assert set(bundles) == {"clients", "worked-examples", "this-week"}
     total = 0
     for scope, bundle in bundles.items():
-        assert bundle.errors == [], (scope, bundle.errors)
-        for rec in bundle.all_records():
+        for rec in (r for records in bundle.values() for r in records):
             d = rec.to_dict()
             assert (ROOT / d["source_file"]).is_file(), d["source_file"]
             assert not Path(d["source_file"]).is_absolute()
@@ -100,127 +111,23 @@ def test_every_record_has_provenance_and_no_floats(bundles):
             _assert_no_float(d)
             json.dumps(d)
             total += 1
-    assert total > 3000
+    assert total >= 400  # emails, chats, invoices and transcripts across the three scopes
 
 
 @needs_pack
 def test_ingestion_is_deterministic(bundles):
-    again = ingest_larkhall()
-    for scope in bundles:
-        assert bundles[scope].to_dict() == again[scope].to_dict()
+    bundles_again = {"clients": _scope_records(CLIENT)}
+    for kind, records in bundles["clients"].items():
+        assert [r.to_dict() for r in records] == [r.to_dict() for r in bundles_again["clients"][kind]], kind
 
 
-# --------------------------------------------------------------------------- Lloyds bank CSV
-
-@needs_pack
-def test_lloyds_bank_csv_balances_chain_exactly():
-    for f in sorted(CLIENT.glob("bank/*.csv")) + sorted(WORKED.glob("bank/*.csv")):
-        rows = parse_lloyds_csv(f)
-        assert rows, f
-        assert all(r.balance_continuity_ok in (None, True) for r in rows), f
-        for r in rows:
-            assert isinstance(r.amount_gbp, Decimal) and r.gross_gbp == abs(r.amount_gbp)
-            assert r.direction == ("in" if r.amount_gbp > 0 else "out")
-    first = parse_lloyds_csv(CLIENT / "bank" / "2026-11.csv")[0]
-    assert (first.date.isoformat(), first.amount_gbp, first.reference) == ("2026-11-02", Decimal("672.90"), "LCR-1223")
-    assert first.source_row == 2 and first.channel == "faster_payment_in"
-
-
-HEADER = "Transaction Date,Transaction Type,Sort Code,Account Number,Transaction Description,Debit Amount,Credit Amount,Balance"
+# --------------------------------------------------------------------------- helpers
 
 
 def _write(tmp_path, name, text, encoding="utf-8"):
     p = tmp_path / name
     p.write_bytes(text.encode(encoding))
     return p
-
-
-def test_lloyds_cp1252_crlf_and_discontinuity(tmp_path):
-    body = "\r\n".join([HEADER,
-                        "01/11/2026,DEB,12-34-56,12345678,CAFÉ £ SUPPLIES,10.00,,90.00",
-                        "02/11/2026,FPI,12-34-56,12345678,CUSTOMER LCR-1300,,5.00,96.00"]) + "\r\n"
-    rows = parse_lloyds_csv(_write(tmp_path, "b.csv", body, "cp1252"))
-    assert rows[0].description == "CAFÉ £ SUPPLIES" and rows[0].amount_gbp == Decimal("-10.00")
-    assert rows[1].balance_continuity_ok is False and rows[1].warnings
-
-
-@pytest.mark.parametrize("row", [
-    "01/11/2026,DEB,12-34-56,12345678,BOTH SET,1.00,2.00,3.00",
-    "01/11/2026,DEB,12-34-56,12345678,NEITHER,,,3.00",
-    "01/11/2026,DEB,12-34-56,12345678,BAD AMT,1.0.0,,3.00",
-    "2026-11-01,DEB,12-34-56,12345678,BAD DATE,1.00,,3.00",
-    "01/11/2026,DEB,12-34-56,12345678,SHORT ROW",
-])
-def test_lloyds_malformed_rows_raise_with_location(tmp_path, row):
-    with pytest.raises(IngestError) as exc:
-        parse_lloyds_csv(_write(tmp_path, "bad.csv", HEADER + "\r\n" + row + "\r\n"))
-    assert exc.value.source_row == 2 and "bad.csv" in str(exc.value)
-
-
-def test_lloyds_wrong_header(tmp_path):
-    with pytest.raises(IngestError):
-        parse_lloyds_csv(_write(tmp_path, "h.csv", "Date,Amount\n01/11/2026,1.00\n"))
-
-
-def test_duplicate_rows_detected_by_raw_hash(tmp_path):
-    row = "01/11/2026,FPI,12-34-56,12345678,DUP,,5.00,5.00"
-    rows = parse_lloyds_csv(_write(tmp_path, "d.csv", "\n".join([HEADER, row, row]) + "\n"))
-    dups = find_duplicate_hashes(rows)
-    assert len(dups) == 1 and [r.source_row for r in next(iter(dups.values()))] == [2, 3]
-    assert rows[1].balance_continuity_ok is False
-
-
-# --------------------------------------------------------------------------- Stripe
-
-@needs_pack
-def test_stripe_reports_preserve_refunds_and_disputes():
-    rows = [r for f in sorted(CLIENT.glob("stripe/*.csv")) for r in parse_stripe_csv(f)]
-    assert {r.report_type for r in rows} == {"payout_reconciliation", "activity"}
-    assert all(r.net_check_ok for r in rows)
-    negatives = [r for r in rows if r.reporting_category in ("refund", "dispute")]
-    assert negatives and all(r.gross < 0 and r.direction == "out" for r in negatives)
-    assert any(r.fee == Decimal("20.00") for r in rows)
-    payout = parse_stripe_csv(CLIENT / "stripe" / "payout_reconciliation_2026-11.csv")
-    totals = payout_totals(payout)
-    assert totals and all(isinstance(v, Decimal) for t in totals.values() for v in t.values())
-    assert sum(r.net for r in payout if r.payout_id == "po_1TmLk20261106a") == totals["po_1TmLk20261106a"]["GBP"]
-
-
-def test_stripe_multi_currency_and_net_mismatch(tmp_path):
-    text = ("available_on,balance_transaction_id,created,currency,description,fee,gross,net,reporting_category\n"
-            "2026-11-06 00:00:00,txn_1,2026-11-01 00:30:00,gbp,Order,0.92,48.00,47.08,charge\n"
-            "2026-11-06 00:00:00,txn_2,2026-11-01 00:31:00,usd,Order US,1.50,60.00,58.50,charge\n"
-            "2026-11-06 00:00:00,txn_3,2026-11-01 00:32:00,eur,Bad,1.00,10.00,8.00,charge\n"
-            "2026-11-07 00:00:00,txn_4,2026-11-02 09:00:00,gbp,Refund,0.00,-48.00,-48.00,refund\n")
-    rows = parse_stripe_csv(_write(tmp_path, "s.csv", text))
-    assert [r.currency for r in rows] == ["GBP", "USD", "EUR", "GBP"]
-    assert rows[2].net_check_ok is False and rows[2].warnings
-    assert rows[3].net == Decimal("-48.00") and rows[3].direction == "out"
-
-
-def test_stripe_unknown_header(tmp_path):
-    with pytest.raises(IngestError):
-        parse_stripe_csv(_write(tmp_path, "s.csv", "id,amount\n1,2\n"))
-
-
-# --------------------------------------------------------------------------- TillPoint
-
-@needs_pack
-def test_tillpoint_item_details():
-    rows = parse_tillpoint_csv(CLIENT / "till" / "items-2026-11-01-2026-11-30.csv")
-    assert len(rows) == 124 and all(r.currency == "GBP" and not r.warnings for r in rows)
-    hc = next(r for r in rows if r.transaction_id == "TP-20261107-05683")
-    assert (hc.item, hc.qty, hc.gross_sales, hc.net_sales) == ("Hot Chocolate", Decimal("8"), Decimal("27.20"), Decimal("27.20"))
-    assert hc.time_zone == "Europe/London" and hc.location == "Brixton Saturday Market"
-
-
-def test_tillpoint_malformed_and_discount(tmp_path):
-    hdr = "Date,Time,Time Zone,Category,Item,Qty,Gross Sales,Discounts,Net Sales,Tax,Transaction ID,Payment ID"
-    ok = "07/11/2026,08:07:00,Europe/London,Hot Drinks,Latte,2,£7.00,-£1.00,£6.00,,TP-1,PAY-1"
-    rows = parse_tillpoint_csv(_write(tmp_path, "t.csv", f"{hdr}\n{ok}\n"))
-    assert rows[0].discounts == Decimal("-1.00") and not rows[0].warnings
-    with pytest.raises(IngestError):
-        parse_tillpoint_csv(_write(tmp_path, "t2.csv", f"{hdr}\n{ok.replace('£7.00', '£seven')}\n"))
 
 
 # --------------------------------------------------------------------------- Peppol UBL
@@ -341,7 +248,7 @@ def test_spoofed_bank_change_email():
 
 @needs_pack
 def test_only_spoof_thread_flags_bank_change(bundles):
-    flagged = sorted(Path(e.source_file).name for e in bundles["clients"].emails if e.mentions_bank_change)
+    flagged = sorted(Path(e.source_file).name for e in bundles["clients"]["emails"] if e.mentions_bank_change)
     assert flagged == ["2026-11-20_1018_bluebell_bank_update.eml", "2026-11-20_1044_fwd_bluebell_bank_update.eml"]
 
 
@@ -372,7 +279,7 @@ def test_bank_change_signal_ignores_unchanged():
 
 @needs_pack
 def test_this_week_whatsapp_delta_and_voice_note(bundles):
-    new = this_week_new_whatsapp(bundles)
+    new = new_events_since(bundles["clients"]["whatsapp"], bundles["this-week"]["whatsapp"])
     assert len(new) == 7
     audio = [e for e in new if e.message_type == "audio"]
     assert len(audio) == 1 and audio[0].attachment_file == "00000008-AUDIO-2026-12-02-07-41-00.opus"
@@ -594,16 +501,6 @@ def test_eml_attached_message_is_hashed(tmp_path):
     assert (att.size_bytes, att.sha256) == (len(inner), hashlib.sha256(inner).hexdigest())
 
 
-def test_csv_quoted_newline_stays_one_record(tmp_path):
-    text = ("available_on,balance_transaction_id,created,currency,description,fee,gross,net,reporting_category\n"
-            '2026-11-06 00:00:00,txn_1,2026-11-01 00:30:00,gbp,"Order\nline two",0.92,48.00,47.08,charge\n'
-            "2026-11-06 00:00:00,txn_2,2026-11-01 00:31:00,gbp,Next,0.00,1.00,1.00,charge\n")
-    rows = parse_stripe_csv(_write(tmp_path, "ml.csv", text))
-    assert [r.source_row for r in rows] == [2, 4] and rows[0].description == "Order\nline two"
-    body = HEADER + '\n01/11/2026,DEB,12-34-56,12345678,"MULTI\nLINE",10.00,,90.00\n'
-    assert parse_lloyds_csv(_write(tmp_path, "mlb.csv", body))[0].description == "MULTI\nLINE"
-
-
 def test_n8n_spec_security_alert_mapping(no_env):
     r = N8nClient(clock=FIXED_CLOCK).escalate_security_alert(
         {"id": "sa-1", "severity": "CRITICAL", "category": "bec_phishing", "title": "Bluebell bank change"})
@@ -612,10 +509,3 @@ def test_n8n_spec_security_alert_mapping(no_env):
     assert json.loads(N8nClient().escalate_security_alert({"severity": "MEDIUM"}).payload_json)["severity"] == "warning"
 
 
-def test_csv_unclosed_quote_raises(tmp_path):
-    text = ("available_on,balance_transaction_id,created,currency,description,fee,gross,net,reporting_category\n"
-            '2026-11-06 00:00:00,txn_1,2026-11-01 00:30:00,gbp,Order,0.92,48.00,47.08,"charge\n'
-            "2026-11-06 00:00:00,txn_2,2026-11-01 00:31:00,gbp,Next,0.00,1.00,1.00,charge\n")
-    with pytest.raises(IngestError) as exc:
-        parse_stripe_csv(_write(tmp_path, "uq.csv", text))
-    assert "quoting" in str(exc.value)

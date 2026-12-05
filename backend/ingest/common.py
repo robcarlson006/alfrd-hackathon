@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import csv
 import dataclasses
 import hashlib
 import re
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 TWO_DP = Decimal("0.01")
 PACK_PARTS = ("data", "keane-keith-pack")
@@ -47,25 +46,6 @@ def rel_source(path: Path | str) -> str:
         return p.relative_to(repo_root()).as_posix()
     except ValueError:
         return p.name
-
-
-def csv_rows(text: str, source_file: str | None = None) -> list[tuple[int, str, list[str]]]:
-    """(start_line, raw_record_text, cells) per non-blank CSV record; quoted newlines stay in one record.
-
-    Strict quoting: an unclosed or stray quote raises instead of silently swallowing later rows."""
-    lines = text.splitlines(keepends=True)
-    reader = csv.reader(lines, strict=True)
-    out, consumed = [], 0
-    while True:
-        try:
-            cells = next(reader)
-        except StopIteration:
-            return out
-        except csv.Error as exc:
-            raise IngestError(f"malformed CSV quoting: {exc}", source_file, consumed + 1) from exc
-        start, consumed = consumed + 1, reader.line_num
-        if any(c.strip() for c in cells):
-            out.append((start, "".join(lines[start - 1:consumed]).rstrip("\r\n"), cells))
 
 
 def sha256_hex(data: bytes | str) -> str:
@@ -153,11 +133,3 @@ class RecordMixin:
 
     def to_dict(self) -> dict[str, Any]:
         return {f.name: _jsonable(getattr(self, f.name)) for f in dataclasses.fields(self)}  # type: ignore[arg-type]
-
-
-def find_duplicate_hashes(records: Iterable[Any]) -> dict[str, list[Any]]:
-    """Group records sharing a raw_hash (exact duplicate source content)."""
-    groups: dict[str, list[Any]] = {}
-    for rec in records:
-        groups.setdefault(rec.raw_hash, []).append(rec)
-    return {h: recs for h, recs in groups.items() if len(recs) > 1}

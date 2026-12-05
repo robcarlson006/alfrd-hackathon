@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,6 +49,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def _tunnel_serves_only_telephony(request: Request, call_next):
+    """Requests arriving via the public phone tunnel (PUBLIC_BASE_URL host) may reach only the signed Twilio webhooks."""
+    public_host = (urlsplit(os.environ.get("PUBLIC_BASE_URL", "").strip()).hostname or "").lower()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    if public_host and urlsplit(f"//{host}").hostname == public_host and not request.url.path.startswith("/api/voice/telephony/"):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return await call_next(request)
+
 
 Period = Literal["Q2", "Q3"]
 
@@ -526,6 +538,11 @@ def _build_pqc_ledger() -> PQCAuditLedger:
     return ledger
 
 
+def _expected_pqc_fp(ledger: PQCAuditLedger) -> str:
+    """Pinned key (CLOSEOS_PQC_PUBKEY_FP) when set, so a swapped seed file fails verification."""
+    return os.environ.get("CLOSEOS_PQC_PUBKEY_FP", "").strip() or ledger.public_key_fingerprint
+
+
 @app.get("/api/audit/pqc-bundle.json")
 def audit_pqc_bundle():
     return _build_pqc_ledger().export_offline_bundle()
@@ -535,8 +552,7 @@ def audit_pqc_bundle():
 def audit_verify_pqc():
     ledger = _build_pqc_ledger()
     bundle = ledger.export_offline_bundle()
-    expected_fp = os.environ.get("CLOSEOS_PQC_PUBKEY_FP", "").strip() or ledger.public_key_fingerprint
-    return verify_offline_bundle(bundle, expected_public_key_fingerprint=expected_fp)
+    return verify_offline_bundle(bundle, expected_public_key_fingerprint=_expected_pqc_fp(ledger))
 
 
 @app.post("/api/audit/tamper-test")
@@ -556,7 +572,7 @@ def audit_sign_off(body: SignOffBody | None = None):
     count, ev = ws.audit.sign_off(reviewer=reviewer, note=note)
     ledger = _build_pqc_ledger()
     bundle = ledger.export_offline_bundle()
-    verified = verify_offline_bundle(bundle, expected_public_key_fingerprint=ledger.public_key_fingerprint)
+    verified = verify_offline_bundle(bundle, expected_public_key_fingerprint=_expected_pqc_fp(ledger))
     return {
         "signed_off_by": reviewer,
         "events_signed": count,

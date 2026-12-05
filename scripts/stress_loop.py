@@ -29,8 +29,7 @@ WT = STATE / "wt"
 VENV = STATE / "venv"
 PY = VENV / "bin" / "python"
 STRESS_TEST = ROOT / "tests" / "test_stress_synthetic.py"
-# pypdf 7 breaks sales-invoice text extraction (loaders.parse_sales_invoice), so stay on 6.x.
-DEPS = ["fastapi", "uvicorn", "httpx", "pydantic", "pypdf>=6,<7", "openpyxl", "cryptography", "pytest", "python-multipart"]
+REQUIREMENTS = ROOT / "requirements.txt"
 
 
 def sh(*cmd: str, cwd: Path = ROOT, **kw) -> subprocess.CompletedProcess:
@@ -42,10 +41,10 @@ def ensure_venv() -> None:
         return
     if shutil.which("uv"):
         sh("uv", "venv", "-q", str(VENV))
-        sh("uv", "pip", "install", "-q", "--python", str(PY), *DEPS)
+        sh("uv", "pip", "install", "-q", "--python", str(PY), "-r", str(REQUIREMENTS))
     else:
         sh(sys.executable, "-m", "venv", str(VENV))
-        sh(str(PY), "-m", "pip", "install", "-q", *DEPS)
+        sh(str(PY), "-m", "pip", "install", "-q", "-r", str(REQUIREMENTS))
 
 
 def pull(branch: str) -> str:

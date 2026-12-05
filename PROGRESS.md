@@ -48,7 +48,7 @@
 - [x] Starter kit locked to ALFRD Track (`31edde8`)
 - [x] Keane & Keith dataset pack committed (`3b706cf`)
 - [x] `SPEC.md` contracts & endpoints locked (`75b6695`)
-- [x] All `pytest` suites passing: **582 passed, 0 failed** across 10 test suites (`test_engine_larkhall.py`, `test_ingest_larkhall.py`, `test_working_papers_audit.py`, `test_pqc_mldsa.py`, `test_practice_triage.py`, `test_api_contracts.py`, `test_stress_synthetic.py`, `test_voice_assure.py`, `test_dotenv_and_tts_cache.py`, `test_demo_pipeline.py`)
+- [x] All `pytest` suites passing: **409 passed, 0 failed** across 10 test suites (`test_engine_larkhall.py`, `test_ingest_larkhall.py`, `test_working_papers_audit.py`, `test_pqc_mldsa.py`, `test_practice_triage.py`, `test_api_contracts.py`, `test_stress_synthetic.py`, `test_voice_assure.py`, `test_dotenv_and_tts_cache.py`, `test_demo_pipeline.py`)
 - [x] Code audit report & findings #1–#5, #7 resolved (`3b08e99`, `1feb36b`)
 - [x] W6 iOS companion app (`ios/CloseOSCompanion/`), live ASSURE Voice / Twilio + ElevenLabs TTS cache (`backend/voice/`, `backend/integrations/`), demo pipeline (`demo/`), and interactive PDF guide (`docs/CloseOS-Interactive-Guide.pdf`)
 - [x] Frontend `cd frontend && npm run build` exits 0 (`tsc --noEmit && vite build`)
