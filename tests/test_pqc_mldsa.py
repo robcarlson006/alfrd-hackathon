@@ -177,6 +177,8 @@ def test_seed_roundtrip_reproduces_keypair(tmp_path, ledger):
     path.chmod(0o644)
     ledger.save_seed_file(path)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert path.read_bytes() == SEED
+    assert [p.name for p in tmp_path.iterdir()] == ["audit-seal.seed"]
     reloaded = PQCAuditLedger.load_seed_file(path)
     assert reloaded.public_key_bytes == ledger.public_key_bytes
     assert PQCAuditLedger.from_seed(SEED).public_key_fingerprint == ledger.public_key_fingerprint

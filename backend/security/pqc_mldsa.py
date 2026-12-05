@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import copy
 import hashlib
 import json
 import os
 import re
+import tempfile
 import threading
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -174,11 +176,19 @@ class PQCAuditLedger:
         return cls.from_seed(Path(path).read_bytes(), clock=clock)
 
     def save_seed_file(self, path: str | os.PathLike) -> None:
-        """Write the 32-byte private seed with 0600 permissions. Never commit this file."""
-        fd = os.open(os.fspath(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(self.private_seed_bytes())
+        """Atomically write the 32-byte private seed as a fresh 0600 file. Never commit this file."""
+        target = Path(path)
+        fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(self.private_seed_bytes())
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, target)
+        except BaseException:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp_name)
+            raise
 
     def private_seed_bytes(self) -> bytes:
         return self._private_key.private_bytes_raw()
