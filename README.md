@@ -15,6 +15,17 @@
 
 ---
 
+## Team Roles & Contributions
+
+| Team Member | Primary Role | Key Contributions |
+| :--- | :--- | :--- |
+| **Rob** | Architecture & Agentic Engineering | Designed the CloseOS system architecture and built the end-to-end application using multi-agentic coding (orchestrating Antigravity, Claude Code, Codex CLI, and Devin Max across the deterministic Python close engine, FastAPI layer, FinOps React console, iOS companion app, and live voice/call integration). |
+| **Panshul** | Product Ideation & Brainstorming | Led brainstorming, problem framing, and feature ideation — shaping the Keane & Keith Close/Chase/Advise product vision, Pocket FD scenarios, and hackathon demo narrative. |
+| **Gabriel** | Testing & Quality Verification | Ran and verified the automated test suites across the codebase (`pytest` engine, ingest, API contract, PQC, and synthetic stress suites) and validated frontend builds to ensure deterministic penny-exact accuracy and zero regressions. |
+| **Clinton** | Security & Post-Quantum Cryptography | Owned application security and post-quantum cryptographic assurance — validating Trust Shield defenses (prompt-injection quarantine & BEC phishing detection) and ensuring audit logs and VAT filings are sealed with strong post-quantum cryptography (**NIST FIPS 204 ML-DSA-65** + **SHA3-256** hash chain & tamper-detection proof). |
+
+---
+
 ## Problem Overview
 
 Small-business accounting sits in a messy middle: raw bank downloads, platform payouts (Stripe) net of fees and refunds, till exports splitting 20% hot drinks vs. 0% beans, Peppol UBL XML e-invoices, WhatsApp voice notes, receipt photos, mid-quarter invoice template changes (`LCR-1238+`), and hidden BEC/AI fraud. Accountants spend hours chasing missing evidence and reconciling figures by hand.
