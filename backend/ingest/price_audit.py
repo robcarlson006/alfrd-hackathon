@@ -314,6 +314,20 @@ def q3_bill_documents(client_dir: Path, supplier_key: str) -> list[tuple[Path, s
     return docs
 
 
+def _overcharges(findings: Iterable[PriceFinding]) -> list[PriceFinding]:
+    """Positive price/VAT findings, counting a charge once when both PDF and Peppol copies show it."""
+    seen: set[tuple] = set()
+    out = []
+    for f in findings:
+        if f.code not in ("price_variance", "vat_rate_mismatch") or f.delta_gross_gbp <= 0:
+            continue
+        key = (f.supplier, f.invoice_id, f.code, f.price_list_code, f.quantity, f.claimed, f.verified)
+        if key not in seen:
+            seen.add(key)
+            out.append(f)
+    return out
+
+
 def audit_price_lists(client_dir: Path | str | None = None, *, start: date = Q3_START, end: date = Q3_END,
                       clock: Callable[[], datetime] | None = None) -> PriceAuditReport:
     client = Path(client_dir) if client_dir else pack_root() / "clients" / "larkhall"
@@ -359,7 +373,7 @@ def audit_price_lists(client_dir: Path | str | None = None, *, start: date = Q3_
                 details=f"PDF {pdf.source_file} totals £{pdf.total} (VAT £{pdf.vat_amount}); verified Peppol UBL "
                         f"{xml.source_file} totals £{xml.total} (VAT £{xml.vat_amount}). Pay the e-invoice amount.")
             findings.append(f)
-    over = [f for f in findings if f.code in ("price_variance", "vat_rate_mismatch") and f.delta_gross_gbp > 0]
+    over = _overcharges(findings)
     return PriceAuditReport(
         period=f"{start.isoformat()}..{end.isoformat()}", price_lists=tuple(price_lists),
         documents=tuple(documents), findings=tuple(findings),

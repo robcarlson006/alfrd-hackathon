@@ -392,3 +392,11 @@ def test_box5_label_reflects_repayment():
 def test_resolved_exception_without_date_is_not_given_one():
     rows = query_rows({"exceptions": [{"id": "EX-9", "title": "T", "status": "approved"}]}, "05/12/2026")
     assert rows[0]["answered"] == "Resolved (date not recorded)"
+
+
+def test_overcharge_shown_on_pdf_and_peppol_counted_once(report):
+    import dataclasses
+    from backend.ingest.price_audit import _overcharges
+    [f] = [f for f in report.findings if f.code == "price_variance"]
+    twin = dataclasses.replace(f, id="PRICE-999", source_file="bills/e-invoices/PM-2026-1018.xml")
+    assert _overcharges([f, twin]) == [f]
