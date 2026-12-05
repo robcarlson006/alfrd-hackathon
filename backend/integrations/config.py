@@ -11,6 +11,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -28,6 +29,33 @@ class ConfigError(RuntimeError):
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def load_dotenv_file(path: Path, *, override: bool = False) -> int:
+    """Zero-dependency .env loader. Returns count of variables set (0 if missing)."""
+    if not path.is_file():
+        return 0
+    count = 0
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not key or key.startswith("#"):
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+            val = val[1:-1]
+        if not val:
+            continue
+        if override:
+            os.environ[key] = val
+            count += 1
+        elif key not in os.environ:
+            os.environ[key] = val
+            count += 1
+    return count
 
 
 def read_secret(name: str) -> str | None:

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
+import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -24,6 +26,7 @@ API_BASE = "https://api.elevenlabs.io"
 DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"
 DEFAULT_TTS_MODEL = "eleven_multilingual_v2"
 DEFAULT_STT_MODEL = "scribe_v1"
+DEFAULT_TTS_CACHE_DIR = Path(tempfile.gettempdir()) / "alfrd_elevenlabs_tts_cache"
 MAX_TTS_CHARS = 5000
 SEVERITY_ORDER = {"critical": 0, "high": 1, "warning": 2, "medium": 2, "info": 3, "low": 3}
 
@@ -70,6 +73,7 @@ class SpeechResult:
     content_type: str | None = None
     http_status: int | None = None
     error: str | None = None
+    cached: bool = False
     audit: dict[str, Any] = field(default_factory=dict)
 
 
@@ -85,6 +89,7 @@ class TranscriptionResult:
     language_code: str | None = None
     http_status: int | None = None
     error: str | None = None
+    cached: bool = False
     audit: dict[str, Any] = field(default_factory=dict)
 
 
@@ -102,7 +107,8 @@ class ElevenLabsClient:
     def __init__(self, *, dry_run: bool | None = None, timeout: float = DEFAULT_TIMEOUT_S,
                  transport: Transport | None = None, clock: Clock = utc_now,
                  audit_log: OutboundAuditLog | None = None, voice_id: str | None = None,
-                 tts_model: str | None = None, stt_model: str | None = None):
+                 tts_model: str | None = None, stt_model: str | None = None,
+                 cache_dir: Path | None = None):
         self._api_key = read_secret(ENV_KEY)
         if dry_run is False and self._api_key is None:
             raise ConfigError(f"{ENV_KEY} is required for live mode")
@@ -115,6 +121,7 @@ class ElevenLabsClient:
         self.stt_model = stt_model or DEFAULT_STT_MODEL
         self.transport = transport or urllib_transport
         self.audit_log = audit_log or OutboundAuditLog(clock=clock)
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
 
     @property
     def mode(self) -> str:
@@ -133,6 +140,16 @@ class ElevenLabsClient:
         if self.dry_run:
             audit = self.audit_log.record("elevenlabs.tts", "elevenlabs:dry-run", "dry_run", self.mode)
             return SpeechResult("dry_run", "dry_run", audit=audit, **common)
+        cache_path: Path | None = None
+        if self.cache_dir is not None:
+            safe_voice = re.sub(r"[^A-Za-z0-9._-]", "_", self.voice_id)
+            safe_model = re.sub(r"[^A-Za-z0-9._-]", "_", self.tts_model)
+            cache_path = self.cache_dir / f"{safe_voice}_{safe_model}_{digest}.mp3"
+            if cache_path.is_file():
+                cached_audio = cache_path.read_bytes()
+                audit = self.audit_log.record("elevenlabs.tts", "elevenlabs:cache", "ok", self.mode, "cache_hit")
+                return SpeechResult("live", "ok", audio=cached_audio, content_type="audio/mpeg",
+                                    http_status=200, cached=True, audit=audit, **common)
         url = f"{API_BASE}/v1/text-to-speech/{self.voice_id}?output_format=mp3_44100_128"
         req = urllib.request.Request(url, method="POST", data=json.dumps(
             {"text": script, "model_id": self.tts_model}).encode("utf-8"),
@@ -145,9 +162,12 @@ class ElevenLabsClient:
         if not 200 <= status < 300:
             audit = self.audit_log.record("elevenlabs.tts", API_BASE, "error", self.mode, f"http {status}")
             return SpeechResult("live", "error", http_status=status, error=f"HTTP {status}", audit=audit, **common)
+        if cache_path is not None:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_bytes(body)
         audit = self.audit_log.record("elevenlabs.tts", API_BASE, "ok", self.mode, f"http {status}")
         return SpeechResult("live", "ok", audio=body, content_type=headers.get("Content-Type", "audio/mpeg"),
-                            http_status=status, audit=audit, **common)
+                            http_status=status, cached=False, audit=audit, **common)
 
     def morning_briefing(self, client_name: str, as_of: str, items: Iterable[Mapping[str, Any]]) -> SpeechResult:
         return self.text_to_speech(build_morning_briefing_script(client_name, as_of, items))

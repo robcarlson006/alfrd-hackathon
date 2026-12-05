@@ -57,7 +57,20 @@ CASES = [
     ("POST", "/api/audit/verify-pqc", None, "/api/audit/verify-pqc"),
     ("POST", "/api/audit/tamper-test", None, "/api/audit/tamper-test"),
     ("POST", "/api/audit/sign-off", {"note": "Q3 reviewed"}, "/api/audit/sign-off"),
+    ("GET", "/api/close/filing-gate", None, "/api/close/filing-gate"),
+    ("GET", "/api/voice/status", None, "/api/voice/status"),
 ]
+
+# Authenticated / signed ASSURE Voice routes cannot return 200 anonymously; covered in tests/test_voice_assure.py.
+VOICE_AUTH_ROUTES = {
+    ("POST", "/api/voice/sessions"),
+    ("POST", "/api/voice/query"),
+    ("POST", "/api/voice/ask"),
+    ("POST", "/api/voice/sessions/{session_id}/end"),
+    ("GET", "/api/voice/sessions/{session_id}/transcript"),
+    ("POST", "/api/voice/telephony/inbound"),
+    ("POST", "/api/voice/telephony/status"),
+}
 
 
 def find_floats(obj, path="$"):
@@ -98,7 +111,7 @@ def _call(client, method, url, body):
 # =========================================================================== coverage + 200 + zero floats
 def test_every_api_route_is_covered():
     routes = {(m, r.path) for r in app.routes if getattr(r, "path", "").startswith("/api") for m in r.methods}
-    covered = {(m, p) for m, _, _, p in CASES}
+    covered = {(m, p) for m, _, _, p in CASES} | VOICE_AUTH_ROUTES
     assert routes - covered == set(), f"untested routes: {sorted(routes - covered)}"
 
 

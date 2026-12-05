@@ -40,3 +40,12 @@ npm-debug.log*
 
 # Stress loop state (worktree, venv, logs)
 .stress/
+
+# Demo pipeline build & output artifacts
+demo/build/
+demo/out/
+demo/remotion/node_modules/
+
+# Xcode / iOS
+DerivedData/
+xcuserdata/

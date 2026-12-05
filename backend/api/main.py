@@ -11,28 +11,34 @@ from __future__ import annotations
 import base64
 import mimetypes
 import os
+import sys
 import tempfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
 from backend.engine import trust_shield as T
 from backend.engine.advise_engine import profit_to_cash, simulate_steamline
 from backend.engine.paths import PACK, REPO_ROOT
 from backend.engine.workspace import get_workspace
-from backend.integrations.config import ConfigError
-from backend.integrations.elevenlabs_client import ElevenLabsClient
+from backend.integrations.config import ConfigError, load_dotenv_file
+from backend.integrations.elevenlabs_client import DEFAULT_TTS_CACHE_DIR, ElevenLabsClient
 from backend.integrations.n8n_client import N8nClient
 from backend.ingest.practice_triage import get_practice_queue
 from backend.ingest.price_audit import audit_price_lists
 from backend.ingest.working_papers_export import export_working_papers
 from backend.security.pqc_mldsa import PQCAuditLedger, tamper_test, verify_offline_bundle
+from backend.voice import (AssureQueryService, TwilioWebhookAdapter, VoiceAuthError, VoiceScopeError,
+                           VoiceSessionService, filing_gate)
+
+if "pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST"):
+    load_dotenv_file(REPO_ROOT / ".env")
 
 app = FastAPI(title="Keane & Keith CloseOS", version="1.0.0")
 app.add_middleware(
@@ -185,11 +191,19 @@ def voice_briefing():
     """Morning briefing: real ElevenLabs TTS when ELEVENLABS_API_KEY is set, deterministic dry_run otherwise."""
     ws = get_workspace()
     script = ws.briefing_script()
+    env_cache_dir = os.environ.get("ELEVENLABS_TTS_CACHE_DIR")
+    if env_cache_dir:
+        cache_dir: Path | None = Path(env_cache_dir)
+    elif "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
+        cache_dir = None
+    else:
+        cache_dir = DEFAULT_TTS_CACHE_DIR
     try:
-        result = ElevenLabsClient().text_to_speech(script)
+        result = ElevenLabsClient(cache_dir=cache_dir).text_to_speech(script)
         mode, status, audio, err, digest = result.mode, result.status, result.audio, result.error, result.script_sha256
+        cached = bool(getattr(result, "cached", False))
     except ConfigError as e:
-        mode, status, audio, err, digest = "dry_run", "dry_run", None, f"ConfigError: {e}", None
+        mode, status, audio, err, digest, cached = "dry_run", "dry_run", None, f"ConfigError: {e}", None, False
     live_ok = mode == "live" and status == "ok" and audio
     ws.audit.emit("closeos-engine", "voice_briefing", "elevenlabs" if live_ok else "dry_run",
                   f"tts:{mode}:{status}", "0.00", err or "briefing generated")
@@ -200,8 +214,199 @@ def voice_briefing():
         "mode": "elevenlabs" if live_ok else "dry_run",
         "status": status,
         "script_sha256": digest,
+        "cached": cached,
         "error": err,
     }
+
+
+# ---------------------------------------------------------------- ASSURE Voice (docs/ASSURE-VOICE.md)
+# Read-only voice Q&A. Sessions need allowlisted caller + PIN; every query re-checks the Bearer token and client
+# scope. Transcripts, PINs and tokens are never logged. Telephone path is optional (503 unless TWILIO_* is set).
+MAX_VOICE_AUDIO_BYTES = 10 * 1024 * 1024
+AUDIO_SUFFIXES = {".webm", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".mp4", ".aac", ".caf"}
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+class VoiceState:
+    def __init__(self, sessions: VoiceSessionService | None = None) -> None:
+        self.sessions = sessions or VoiceSessionService()
+        self.query = AssureQueryService(self.sessions)
+        self.telephony = TwilioWebhookAdapter(self.sessions, self.query)
+
+
+VOICE = VoiceState()
+
+
+def reset_voice_state(sessions: VoiceSessionService | None = None) -> VoiceState:
+    """Test hook: fresh session store (optionally with an injected clock/config)."""
+    global VOICE
+    VOICE = VoiceState(sessions)
+    return VOICE
+
+
+class VoiceSessionBody(BaseModel):
+    caller_id: str = Field(..., min_length=1, max_length=120)
+    pin: str = Field(..., min_length=1, max_length=32)
+    channel: Literal["browser", "ios", "telephone"] = "browser"
+
+    def __repr__(self) -> str:  # never leak the PIN
+        return f"VoiceSessionBody(caller_id={self.caller_id!r}, channel={self.channel!r})"
+
+
+class VoiceQueryBody(BaseModel):
+    text: str = Field(..., max_length=2000)
+    session_id: str | None = Field(None, max_length=64)
+
+
+@app.exception_handler(VoiceAuthError)
+def _voice_auth_error(_: Request, exc: VoiceAuthError):
+    return JSONResponse({"detail": str(exc)}, status_code=401, headers={"WWW-Authenticate": "Bearer", **NO_STORE})
+
+
+@app.exception_handler(VoiceScopeError)
+def _voice_scope_error(_: Request, exc: VoiceScopeError):
+    return JSONResponse({"detail": str(exc)}, status_code=403, headers=NO_STORE)
+
+
+def _bearer(authorization: str | None) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise VoiceAuthError("Voice session is not valid. Start a new session.")
+    return authorization[7:].strip()
+
+
+def _voice_session(session_id: str | None, authorization: str | None, **kw):
+    token = _bearer(authorization)
+    if session_id:
+        return VOICE.sessions.authorize(session_id, token, **kw)
+    return VOICE.sessions.session_for_token(token)
+
+
+def _speech_unavailable(provider: str | None = "elevenlabs", mode: str | None = None, status: str = "unavailable") -> dict:
+    return {"provider": provider, "mode": mode, "status": status, "audio_url": None, "audio_base64": None,
+            "content_type": None}
+
+
+@app.get("/api/voice/status")
+def voice_status():
+    tele = VOICE.telephony.configured()
+    return {
+        "delivery_path": "telephone" if tele else "browser_fallback",
+        "telephony_configured": tele,
+        "speech_mode": "live" if os.environ.get("ELEVENLABS_API_KEY", "").strip() else "dry_run",
+        "read_only": True,
+        "auth": {"factors": ["caller_allowlist", "pin"], "dev_pin_in_use": VOICE.sessions.using_dev_pin,
+                 "idle_ttl_s": VOICE.sessions.idle_ttl_s, "max_ttl_s": VOICE.sessions.max_ttl_s},
+        "active_sessions": VOICE.sessions.active_count(),
+    }
+
+
+@app.get("/api/close/filing-gate")
+def close_filing_gate(period: Period = "Q3"):
+    return filing_gate(get_workspace(), period)
+
+
+@app.post("/api/voice/sessions", status_code=201)
+def voice_create_session(body: VoiceSessionBody):
+    sess, token = VOICE.sessions.create_session(body.caller_id, body.pin, channel=body.channel)
+    return JSONResponse({**sess.public(), "token": token, "token_type": "Bearer"}, status_code=201, headers=NO_STORE)
+
+
+@app.post("/api/voice/query")
+def voice_query(body: VoiceQueryBody, authorization: str | None = Header(None)):
+    sess = _voice_session(body.session_id, authorization)
+    out = VOICE.query.handle(sess, body.text, channel=sess.channel)
+    out["speech"] = {"provider": None, "audio_url": None}
+    return JSONResponse(out, headers=NO_STORE)
+
+
+@app.post("/api/voice/ask")
+async def voice_ask(
+    audio: UploadFile | None = File(None),
+    transcript: str | None = Form(None, max_length=2000),
+    session_id: str | None = Form(None, max_length=64),
+    authorization: str | None = Header(None),
+):
+    """Browser/iOS path: audio -> ElevenLabs STT -> read-only query -> ElevenLabs TTS. Typed `transcript` is the
+    fallback when there is no audio or STT is unavailable. Provider failures never surface internals."""
+    sess = _voice_session(session_id, authorization)
+    text, stt = "", {"provider": None, "status": "skipped"}
+    if audio is not None:
+        data = await audio.read(MAX_VOICE_AUDIO_BYTES + 1)
+        if len(data) > MAX_VOICE_AUDIO_BYTES:
+            raise HTTPException(413, "Audio exceeds 10 MB")
+        suffix = Path(audio.filename or "").suffix.lower()
+        suffix = suffix if suffix in AUDIO_SUFFIXES else ".webm"
+        with tempfile.TemporaryDirectory(prefix="assure-voice-") as tmp:
+            path = Path(tmp) / f"question{suffix}"
+            path.write_bytes(data)
+            try:
+                res = ElevenLabsClient(cache_dir=None).speech_to_text(path)
+                stt = {"provider": "elevenlabs", "mode": res.mode, "status": res.status}
+                if res.status in ("ok", "dry_run"):
+                    text = res.text
+            except Exception:  # ConfigError, transport bugs: safe fallback, no detail leaked
+                stt = {"provider": "elevenlabs", "status": "error"}
+    if not text.strip() and transcript and transcript.strip():
+        text, stt = transcript.strip(), {**stt, "fallback": "typed_transcript"}
+    if not text.strip():
+        return JSONResponse({
+            "session_id": sess.session_id, "transcript": "", "intent": "stt_unavailable",
+            "answer_text": "I couldn't hear that. Please try again or type your question.",
+            "scope": {"client_id": sess.active_client, "period": sess.active_period}, "facts": [], "finding_refs": [],
+            "evidence_refs": [], "uncertainties": ["Speech-to-text was unavailable for this request."],
+            "suggested_follow_up": None, "refused": False, "needs_clarification": True, "filing_gate": None,
+            "stt": stt, "speech": _speech_unavailable(),
+        }, headers=NO_STORE)
+
+    out = VOICE.query.handle(sess, text, channel=sess.channel)
+    out["stt"] = stt
+    try:
+        tts = ElevenLabsClient(cache_dir=None).text_to_speech(out["answer_text"][:5000])
+        if tts.mode == "live" and tts.status == "ok" and tts.audio:
+            out["speech"] = {"provider": "elevenlabs", "mode": "live", "status": "ok", "audio_url": None,
+                             "audio_base64": base64.b64encode(tts.audio).decode(), "content_type": tts.content_type}
+        else:
+            out["speech"] = _speech_unavailable(mode=tts.mode, status=tts.status)
+    except Exception:
+        out["speech"] = _speech_unavailable(status="error")
+    return JSONResponse(out, headers=NO_STORE)
+
+
+@app.post("/api/voice/sessions/{session_id}/end")
+def voice_end_session(session_id: str, authorization: str | None = Header(None)):
+    sess = _voice_session(session_id, authorization, touch=False, allow_ended=True)
+    return JSONResponse(VOICE.sessions.end_session(sess), headers=NO_STORE)
+
+
+@app.get("/api/voice/sessions/{session_id}/transcript")
+def voice_transcript(session_id: str, authorization: str | None = Header(None)):
+    """Owner-only: the Bearer token that opened the session is required, even after it has ended."""
+    sess = _voice_session(session_id, authorization, touch=False, allow_ended=True)
+    return JSONResponse(VOICE.sessions.transcript(sess), headers=NO_STORE)
+
+
+async def _twilio_params(request: Request) -> tuple[dict[str, str], str]:
+    tele = VOICE.telephony
+    if not tele.configured():
+        raise HTTPException(503, "Telephone path not configured; use the browser fallback (POST /api/voice/ask).")
+    form = await request.form()
+    params = {k: str(v) for k, v in form.items()}
+    url = tele.public_url(str(request.url), request.url.path)
+    if not tele.validate(url, params, request.headers.get("X-Twilio-Signature")):
+        raise HTTPException(403, "Invalid webhook signature")
+    return params, url
+
+
+@app.post("/api/voice/telephony/inbound")
+async def voice_telephony_inbound(request: Request):
+    params, url = await _twilio_params(request)
+    return Response(VOICE.telephony.handle_inbound(params, url), media_type="application/xml")
+
+
+@app.post("/api/voice/telephony/status")
+async def voice_telephony_status(request: Request):
+    params, _ = await _twilio_params(request)
+    return VOICE.telephony.handle_status(params)
 
 
 # ---------------------------------------------------------------- practice queue (Fiona's Monday queue)
