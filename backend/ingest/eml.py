@@ -115,7 +115,10 @@ def parse_eml(path: Path | str) -> EmailRecord:
     mentions = extract_bank_mentions(haystack)
     attachments = []
     for att in msg.iter_attachments():
-        payload = att.get_payload(decode=True) or b""
+        payload = att.get_payload(decode=True)
+        if payload is None:
+            inner = att.get_payload()
+            payload = b"".join(m.as_bytes() for m in inner) if isinstance(inner, list) else b""
         attachments.append(EmailAttachment(att.get_filename(), att.get_content_type(), len(payload), sha256_hex(payload)))
     message_id = str(msg.get("Message-ID", "")).strip() or f"<sha256:{sha256_hex(data)[:16]}>"
     return EmailRecord(
