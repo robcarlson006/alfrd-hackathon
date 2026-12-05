@@ -154,6 +154,13 @@ def test_bank_summary_per_client(by_slug):
         assert Decimal(b["money_in"]).as_tuple().exponent == -2
 
 
+def test_bank_summary_excludes_pending_lines(by_slug):
+    jl = by_slug["jordan-lee"]["bank"]
+    assert jl["pending_count"] == 4 and jl["pending_net"] == "-280.75"
+    booked = [l for l in pt.load_bank_lines() if l["client"] == "jordan-lee" and l["status"] == "Booked"]
+    assert Decimal(jl["net"]) == sum((l["amount_gbp"] for l in booked), Decimal("0.00"))
+
+
 # --------------------------------------------------------------------------- lie detector
 
 def test_words_to_amount():

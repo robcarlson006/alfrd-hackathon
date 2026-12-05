@@ -159,14 +159,19 @@ def load_bank_lines(path: Path | str | None = None) -> list[dict[str, Any]]:
 
 
 def bank_summary(lines: list[dict[str, Any]]) -> dict[str, Any]:
-    money_in = sum((l["amount_gbp"] for l in lines if l["amount_gbp"] > 0), Decimal("0.00"))
-    money_out = sum((-l["amount_gbp"] for l in lines if l["amount_gbp"] < 0), Decimal("0.00"))
+    """Settled cash movement; pending (unsettled) lines are reported separately, not counted in net."""
+    pending = [l for l in lines if str(l.get("status") or "").lower() == "pending"]
+    settled = [l for l in lines if str(l.get("status") or "").lower() != "pending"]
+    money_in = sum((l["amount_gbp"] for l in settled if l["amount_gbp"] > 0), Decimal("0.00"))
+    money_out = sum((-l["amount_gbp"] for l in settled if l["amount_gbp"] < 0), Decimal("0.00"))
     dates = sorted(l["date"] for l in lines)
     return {
         "line_count": len(lines),
         "money_in": money_str(money_in),
         "money_out": money_str(money_out),
         "net": money_str(money_in - money_out),
+        "pending_count": len(pending),
+        "pending_net": money_str(sum((l["amount_gbp"] for l in pending), Decimal("0.00"))),
         "unclassified_count": sum(1 for l in lines if l.get("type") == "other"),
         "first_date": dates[0] if dates else None,
         "last_date": dates[-1] if dates else None,
