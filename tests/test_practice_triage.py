@@ -6,7 +6,7 @@ import ast
 import json
 import shutil
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,6 +23,7 @@ PACK = ROOT / "data" / "keane-keith-pack"
 MODULE = ROOT / "backend" / "ingest" / "practice_triage.py"
 EMAIL = PACK.joinpath(*pt.JORDAN_ASSISTANT_EML)
 NOTE = PACK.joinpath(*pt.JORDAN_VOICE_NOTE)
+NOW = datetime(2026, 12, 7, 8, 0, tzinfo=timezone.utc)
 SLUGS = {"larkhall", "hughes", "carter", "marram-moth", "jordan-lee"}
 
 needs_pack = pytest.mark.skipif(not (PACK / "this-week").is_dir(), reason="Keane & Keith data pack not present")
@@ -31,7 +32,7 @@ pytestmark = needs_pack
 
 @pytest.fixture(scope="module")
 def queue():
-    return pt.get_practice_queue()
+    return pt.get_practice_queue(now=NOW)
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +75,7 @@ def test_queue_is_json_serialisable_with_no_floats(queue):
 
 
 def test_queue_is_deterministic(queue):
-    assert pt.get_practice_queue() == queue
+    assert pt.get_practice_queue(now=NOW) == queue
 
 
 def test_ranking_by_risk_then_deadline(queue):
@@ -206,9 +207,15 @@ def test_lie_detector_links_bank_line():
 
 
 def test_lie_detector_emits_audit_record():
-    audit = pt.lie_detector(EMAIL, NOTE)[0]["audit"]
-    assert {"source_id", "rule_or_confidence", "delta", "actor"} <= audit.keys()
-    assert audit["delta"] == "3000.00"
+    audit = pt.lie_detector(EMAIL, NOTE, now=NOW)[0]["audit"]
+    assert {"source_id", "rule_or_confidence", "delta", "timestamp", "actor"} <= audit.keys()
+    assert audit["delta"] == "3000.00" and audit["timestamp"] == "2026-12-07T08:00:00+00:00"
+    assert datetime.fromisoformat(pt.lie_detector(EMAIL, NOTE)[0]["audit"]["timestamp"]).tzinfo is not None
+
+
+def test_queue_stamps_generated_at_and_flag_audit(queue):
+    assert queue["generated_at"] == "2026-12-07T08:00:00+00:00"
+    assert queue["critical_flags"][0]["audit"]["timestamp"] == queue["generated_at"]
 
 
 def test_jordan_is_critical_and_headlined(by_slug, queue):
