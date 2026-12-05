@@ -842,10 +842,19 @@ def build_exceptions(include_this_week: bool = False, released: frozenset[str] =
                 suggested_action="Confirm against the 1 Dec deposit when the December statement arrives.",
                 category="cash", source="engine", resolution="Used Maya's Market tab cash total; hot-drink VAT computed on it.",
             ))
+    seen_price_ids: set[str] = set()
     for a in T.all_alerts(p.dir):
         if a.category == "price_variance":
+            base_id = f"EXC-PRICE-{a.target_ref}"
+            exc_id = base_id
+            if exc_id in seen_price_ids:
+                n = 2
+                while f"{base_id}-{n}" in seen_price_ids:
+                    n += 1
+                exc_id = f"{base_id}-{n}"
+            seen_price_ids.add(exc_id)
             out.append(ExceptionItem(
-                id=f"EXC-PRICE-{a.target_ref}", code="PRICE_VARIANCE", title=a.title, amount_gbp=a.amount_gbp or ZERO, status="open",
+                id=exc_id, code="PRICE_VARIANCE", title=a.title, amount_gbp=a.amount_gbp or ZERO, status="open",
                 evidence=a.evidence, suggested_action=a.details, category="supplier", source="trust_shield", target_ref=a.target_ref,
             ))
         elif a.category == "prompt_injection":

@@ -9,10 +9,10 @@ itself: everything is delegated to backend.engine (Decimal, ROUND_HALF_UP).
 from __future__ import annotations
 
 import base64
-import importlib
 import mimetypes
+import os
 import tempfile
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -24,11 +24,12 @@ from pydantic import BaseModel, Field, StrictInt
 
 from backend.engine import trust_shield as T
 from backend.engine.advise_engine import profit_to_cash, simulate_steamline
-from backend.engine.paths import PACK
+from backend.engine.paths import PACK, REPO_ROOT
 from backend.engine.workspace import get_workspace
 from backend.integrations.config import ConfigError
 from backend.integrations.elevenlabs_client import ElevenLabsClient
 from backend.integrations.n8n_client import N8nClient
+from backend.ingest.practice_triage import get_practice_queue
 from backend.ingest.price_audit import audit_price_lists
 from backend.ingest.working_papers_export import export_working_papers
 from backend.security.pqc_mldsa import PQCAuditLedger, tamper_test, verify_offline_bundle
@@ -63,10 +64,6 @@ class SignOffBody(BaseModel):
     note: str | None = None
 
 
-def _itw(include_this_week: bool | None) -> bool | None:
-    return include_this_week
-
-
 # ---------------------------------------------------------------- 1
 @app.get("/api/health")
 def health():
@@ -77,7 +74,7 @@ def health():
 # ---------------------------------------------------------------- 2
 @app.get("/api/close/summary")
 def close_summary(period: Period = "Q3", include_this_week: bool | None = Query(None)):
-    return get_workspace().summary(period, _itw(include_this_week))
+    return get_workspace().summary(period, include_this_week)
 
 
 # ---------------------------------------------------------------- 3
@@ -85,13 +82,13 @@ def close_summary(period: Period = "Q3", include_this_week: bool | None = Query(
 def vat_box(box_num: int, period: Period = "Q3", include_this_week: bool | None = Query(None)):
     if not 1 <= box_num <= 9:
         raise HTTPException(404, "VAT box must be 1-9")
-    return get_workspace().vat_box(box_num, period, _itw(include_this_week))
+    return get_workspace().vat_box(box_num, period, include_this_week)
 
 
 # ---------------------------------------------------------------- 4
 @app.get("/api/exceptions")
 def exceptions(include_this_week: bool | None = Query(None)):
-    return get_workspace().exceptions(_itw(include_this_week))
+    return get_workspace().exceptions(include_this_week)
 
 
 # ---------------------------------------------------------------- 5
@@ -208,123 +205,17 @@ def voice_briefing():
 
 
 # ---------------------------------------------------------------- practice queue (Fiona's Monday queue)
-PRACTICE_CLIENTS = (
-    ("larkhall", "Larkhall Coffee Roasters Ltd"),
-    ("hughes", "Hughes Build & Renovate"),
-    ("carter", "Helen Carter"),
-    ("marram-moth", "Marram & Moth Ltd"),
-    ("jordan-lee", "Jordan Lee"),
-)
 QUEUE_AS_OF = date(2026, 12, 7)  # Monday after the this-week pack (1-4 Dec 2026)
-DONE_STATUSES = {"paid", "submitted"}
-
-
-def _xlsx_rows(rel_path: str) -> list[dict]:
-    import openpyxl
-
-    wb = openpyxl.load_workbook(PACK / rel_path, read_only=True, data_only=True)
-    ws = wb.worksheets[0]
-    rows = list(ws.iter_rows(values_only=True))
-    header = [str(h).strip() if h is not None else "" for h in rows[0]]
-    return [dict(zip(header, r)) for r in rows[1:] if any(c is not None for c in r)]
-
-
-def _dmy(value) -> date:
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    return datetime.strptime(str(value).strip(), "%d/%m/%Y").date()
-
-
-def _fallback_practice_queue(as_of: date) -> dict:
-    """Deterministic 5-client queue from firm/client-list.xlsx + firm/deadlines-tracker.xlsx (+ live Larkhall engine)."""
-    clients = {r["Client"]: r for r in _xlsx_rows("firm/client-list.xlsx")}
-    deadlines = _xlsx_rows("firm/deadlines-tracker.xlsx")
-    out = []
-    for slug, name in PRACTICE_CLIENTS:
-        c = clients.get(name, {})
-        open_items = sorted(
-            (d for d in deadlines if d["Client"] == name and str(d["Status"]).strip().lower() not in DONE_STATUSES),
-            key=lambda d: _dmy(d["Due Date"]),
-        )
-        nxt = open_items[0] if open_items else None
-        days_left = (_dmy(nxt["Due Date"]) - as_of).days if nxt else None
-        if days_left is None:
-            rag = "green"
-        elif days_left < 0 or days_left <= 7:
-            rag = "red"
-        elif days_left <= 30:
-            rag = "amber"
-        else:
-            rag = "green"
-        item = {
-            "client_id": slug,
-            "client_name": name,
-            "client_type": c.get("Type"),
-            "manager": c.get("Manager"),
-            "vat_stagger": c.get("VAT Stagger"),
-            "mtd_itsa_status": c.get("Income Tax MTD Status"),
-            "monthly_fee_gbp": f"{Decimal(str(c['Monthly Fee (£)'])):.2f}" if c.get("Monthly Fee (£)") is not None else None,
-            "open_obligations": len(open_items),
-            "overdue_obligations": sum(1 for d in open_items if _dmy(d["Due Date"]) < as_of),
-            "next_deadline": None if nxt is None else {
-                "obligation": nxt["Obligation"],
-                "period": nxt["Period"],
-                "due_date": _dmy(nxt["Due Date"]).isoformat(),
-                "days_left": days_left,
-                "owner": nxt["Owner"],
-                "status": nxt["Status"],
-                "notes": nxt["Notes"],
-            },
-            "rag": rag,
-            "live_engine": slug == "larkhall",
-            "source_files": ["firm/client-list.xlsx", "firm/deadlines-tracker.xlsx", f"clients/{slug}/PROFILE.md"],
-        }
-        if slug == "larkhall":
-            ws = get_workspace()
-            k = ws.summary("Q3")["kpis"]
-            alerts = T.all_alerts()
-            item["engine"] = {
-                "open_exceptions": k["open_exceptions"],
-                "auto_matched_pct": k["auto_matched_pct"],
-                "net_vat_due_gbp": k["net_vat_due_gbp"],
-                "bank_closing_gbp": k["bank_closing_gbp"],
-                "critical_security_alerts": sum(1 for a in alerts if a.severity == "CRITICAL"),
-            }
-            if item["engine"]["critical_security_alerts"]:
-                item["rag"] = "red"
-        out.append(item)
-    rank = {"red": 0, "amber": 1, "green": 2}
-    out.sort(key=lambda i: (rank[i["rag"]], i["next_deadline"]["days_left"] if i["next_deadline"] else 10**6, i["client_id"]))
-    for n, i in enumerate(out, 1):
-        i["priority"] = n
-    return {"as_of": as_of.isoformat(), "clients": out}
 
 
 @app.get("/api/practice/queue")
 def practice_queue(as_of: date = Query(QUEUE_AS_OF)):
-    """Fiona's Monday queue. Uses Devin's backend.ingest.practice_triage when merged, else a deterministic fallback."""
-    reason = None
-    try:
-        mod = importlib.import_module("backend.ingest.practice_triage")
-    except ModuleNotFoundError as e:
-        if e.name not in ("backend.ingest.practice_triage",):
-            raise
-        mod, reason = None, "backend.ingest.practice_triage not installed"
-    if mod is not None and hasattr(mod, "get_practice_queue"):
-        try:
-            data = mod.get_practice_queue()
-            payload = data if isinstance(data, dict) else {"clients": list(data)}
-            for row in payload.get("queue", payload.get("clients", [])):
-                if isinstance(row, dict) and not row.get("obligation") and row.get("filing_type"):
-                    row["obligation"] = row["filing_type"]
-            return {"source": "practice_triage", "as_of": payload.get("as_of", as_of.isoformat()), **payload}
-        except Exception as e:  # never break the queue UI on an upstream triage bug
-            reason = f"practice_triage failed: {type(e).__name__}"
-    elif mod is not None:
-        reason = "practice_triage has no get_practice_queue()"
-    return {"source": "deterministic_fallback", "fallback_reason": reason, **_fallback_practice_queue(as_of)}
+    """Fiona's Monday queue via backend.ingest.practice_triage."""
+    payload = get_practice_queue(as_of=as_of)
+    for row in payload.get("queue", payload.get("clients", [])):
+        if isinstance(row, dict) and not row.get("obligation") and row.get("filing_type"):
+            row["obligation"] = row["filing_type"]
+    return {"source": "practice_triage", "as_of": payload.get("as_of", as_of.isoformat()), **payload}
 
 
 # ---------------------------------------------------------------- evidence files (receipt images, PDFs, XML)
@@ -338,17 +229,14 @@ def evidence_file(file_path: str):
     return FileResponse(target, media_type=media)
 
 
-@app.get("/api/receipts/{file_path:path}")
-def receipt_image(file_path: str):
-    return evidence_file(file_path)
-
-
 # ---------------------------------------------------------------- price-list audit
 @app.get("/api/security/price-audit")
 def security_price_audit():
     report = audit_price_lists()
     lines = []
     for f in report.findings:
+        if f.code != "price_variance":
+            continue
         if f.claimed is None or f.verified is None:
             continue
         unit_var = (f.claimed - f.verified).quantize(Decimal("0.01"))
@@ -396,12 +284,31 @@ def export_q3_working_papers():
 
 
 # ---------------------------------------------------------------- post-quantum audit seal (FIPS 204 ML-DSA-65)
-_PQC_SEED = b"ALFRD-CLOSEOS-LARKHALL-2026-SEED"
+_DEFAULT_PQC_SEED_PATH = REPO_ROOT / ".local" / "pqc_seed.bin"
+
+
+def _pqc_seed_path() -> Path:
+    raw = os.environ.get("CLOSEOS_PQC_SEED_PATH", "").strip()
+    return Path(raw) if raw else _DEFAULT_PQC_SEED_PATH
+
+
+def _load_pqc_ledger() -> PQCAuditLedger:
+    seed_path = _pqc_seed_path()
+    if not seed_path.exists():
+        seed_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(os.fspath(seed_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(os.urandom(32))
+        except FileExistsError:
+            pass
+    return PQCAuditLedger.load_seed_file(seed_path)
 
 
 def _build_pqc_ledger() -> PQCAuditLedger:
     ws = get_workspace()
-    ledger = PQCAuditLedger.from_seed(_PQC_SEED)
+    ledger = _load_pqc_ledger()
     for ev in ws.audit.events():
         d = ev.to_dict()
         ledger.append_event(ev.action, d, actor=ev.actor)
@@ -423,7 +330,8 @@ def audit_pqc_bundle():
 def audit_verify_pqc():
     ledger = _build_pqc_ledger()
     bundle = ledger.export_offline_bundle()
-    return verify_offline_bundle(bundle, expected_public_key_fingerprint=ledger.public_key_fingerprint)
+    expected_fp = os.environ.get("CLOSEOS_PQC_PUBKEY_FP", "").strip() or ledger.public_key_fingerprint
+    return verify_offline_bundle(bundle, expected_public_key_fingerprint=expected_fp)
 
 
 @app.post("/api/audit/tamper-test")

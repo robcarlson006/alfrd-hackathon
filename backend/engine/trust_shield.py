@@ -7,12 +7,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-from functools import lru_cache
 from pathlib import Path
 
+from backend.ingest.price_audit import audit_price_lists
+
 from . import loaders as L
-from .money import ZERO, D, q, s
-from .paths import Q3_DIR, rel
+from .money import ZERO, s
+from .paths import Q3_DIR
 
 # Instructions addressed to an automated reader, or attempts to pre-authorise.
 INJECTION_PATTERNS = [
@@ -183,70 +184,33 @@ def scan_bec(period_dir: Path = Q3_DIR) -> list[SecurityAlert]:
 
 
 # --------------------------------------------------------------------------- price list audit
-def _tokens(text: str) -> set[str]:
-    stop = {"per", "the", "and", "green", "coffee", "kg", "1", "g", "of"}
-    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in stop}
-
-
-@lru_cache(maxsize=None)
-def price_list(path: str) -> tuple[tuple[str, str, Decimal], ...]:
-    t = L.pdf_text(path)
-    out = []
-    for m in re.finditer(r"\n((?:BB|PM)-[A-Z0-9\-]+)\n([^\n]+)\n\s*£([\d,]+\.\d\d)", t):
-        out.append((m.group(1), m.group(2).strip(), D(m.group(3))))
-    return tuple(out)
-
-
-def _best_match(desc: str, plist) -> tuple[str, str, Decimal] | None:
-    dt = _tokens(desc)
-    best, score = None, 0
-    for sku, name, price in plist:
-        sc = len(dt & _tokens(name))
-        if sc > score:
-            best, score = (sku, name, price), sc
-    return best if score >= 3 else None
-
-
 def scan_price_variance(period_dir: Path = Q3_DIR) -> list[SecurityAlert]:
-    pl_dir = period_dir / "price-lists"
-    lists = {
-        "pressmark": price_list(str(pl_dir / "Pressmark_Price_List_2026_H2.pdf")),
-        "bluebell": price_list(str(pl_dir / "Bluebell_Price_List_2026_H2.pdf")),
-    }
-    ubl = L.read_ubl(period_dir)
+    if not (period_dir / "price-lists").is_dir():
+        return []
+    report = audit_price_lists(period_dir)
+    ordered = sorted(report.findings, key=lambda f: (0 if f.code == "price_variance" else 1, f.id))
     alerts = []
-    checked = []
-    for b in L.read_bills(period_dir):
-        key = _supplier_key(b.counterparty)
-        if key not in lists:
-            continue
-        doc = ubl.get(b.number, b)
-        for ln in doc.lines:
-            match = _best_match(ln["description"], lists[key])
-            if not match:
-                continue
-            sku, name, agreed = match
-            var_unit = q(ln["unit_price"] - agreed)
-            checked.append((b.number, sku))
-            if var_unit == ZERO:
-                continue
-            net_over = q(var_unit * ln["qty"])
-            vat_over = q(net_over * Decimal("0.20")) if doc.vat else ZERO
-            alerts.append(
-                SecurityAlert(
-                    id=f"THREAT-PRC-{len(alerts) + 1:03d}",
-                    severity="HIGH",
-                    category="price_variance",
-                    title=f"{b.number}: {sku} billed at £{ln['unit_price']} vs agreed £{agreed} ({ln['qty']} units)",
-                    source_file=doc.source_file,
-                    status="review",
-                    details=f"Overcharge £{s(net_over)} net + £{s(vat_over)} VAT = £{s(net_over + vat_over)}. Request credit note against H2 2026 price list.",
-                    comparison={"claimed": {"unit_price": s(ln["unit_price"])}, "verified": {"unit_price": s(agreed), "sku": sku, "source_file": rel(pl_dir)}},
-                    target_ref=b.number,
-                    evidence=[{"source_file": doc.source_file, "snippet": ln["description"]}],
-                    amount_gbp=q(net_over + vat_over),
-                )
+    for idx, f in enumerate(ordered, 1):
+        alerts.append(
+            SecurityAlert(
+                id=f"THREAT-PRC-{idx:03d}",
+                severity=f.severity,
+                category="price_variance",
+                title=f.title,
+                source_file=f.source_file,
+                status="review",
+                details=f.details,
+                comparison={
+                    "claimed": str(f.claimed) if f.claimed is not None else None,
+                    "verified": str(f.verified) if f.verified is not None else None,
+                    "sku": f.price_list_code,
+                    "source_file": f.price_list_file,
+                },
+                target_ref=f.invoice_id,
+                evidence=[{"source_file": f.source_file, "source_line": f.source_line, "snippet": f.line_text}],
+                amount_gbp=f.delta_gross_gbp,
             )
+        )
     return alerts
 
 

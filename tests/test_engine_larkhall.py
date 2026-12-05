@@ -164,6 +164,9 @@ class TestExceptions:
     def test_security_exceptions(self, exc):
         assert exc["EXC-SEC-BE-4289"].status == "open"
         assert exc["EXC-SEC-BCI-5549"].status == "flagged"
+        assert exc["EXC-PRICE-PM-2026-1018"].amount_gbp == D("192.00")
+        assert exc["EXC-PRICE-BCI-5512"].amount_gbp == D("720.00")
+        assert exc["EXC-PRICE-BCI-5512-2"].amount_gbp == D("720.00")
 
     def test_required_fields(self, exc):
         for e in exc.values():
@@ -240,6 +243,10 @@ class TestTrustShield:
     def test_price_variance(self, alerts):
         a = alerts["THREAT-PRC-001"]
         assert a.target_ref == "PM-2026-1018" and a.amount_gbp == D("192.00")
+        b1 = alerts["THREAT-PRC-002"]
+        b2 = alerts["THREAT-PRC-003"]
+        assert b1.target_ref == "BCI-5512" and b1.amount_gbp == D("720.00")
+        assert b2.target_ref == "BCI-5512" and b2.amount_gbp == D("720.00")
 
 
 # =========================================================================== reconciliation

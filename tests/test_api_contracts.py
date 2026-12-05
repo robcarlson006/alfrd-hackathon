@@ -52,7 +52,6 @@ CASES = [
     ("POST", "/api/voice/briefing", None, "/api/voice/briefing"),
     ("GET", "/api/practice/queue", None, "/api/practice/queue"),
     ("GET", f"/api/files/{quote(RECEIPT)}", None, "/api/files/{file_path:path}"),
-    ("GET", f"/api/receipts/{quote(RECEIPT)}", None, "/api/receipts/{file_path:path}"),
     ("GET", "/api/exports/working-papers.xlsx", None, "/api/exports/working-papers.xlsx"),
     ("GET", "/api/audit/pqc-bundle.json", None, "/api/audit/pqc-bundle.json"),
     ("POST", "/api/audit/verify-pqc", None, "/api/audit/verify-pqc"),
@@ -204,6 +203,17 @@ class TestAuditSeal:
         b = client.get("/api/audit/pqc-bundle.json").json()
         assert isinstance(b, dict) and b
 
+    def test_pqc_seed_file_and_pubkey_fp(self, client, tmp_path, monkeypatch):
+        seed_file = tmp_path / "pqc_seed.bin"
+        monkeypatch.setenv("CLOSEOS_PQC_SEED_PATH", str(seed_file))
+        r = client.post("/api/audit/verify-pqc").json()
+        assert r["valid"] is True
+        assert seed_file.exists() and len(seed_file.read_bytes()) == 32
+        assert (seed_file.stat().st_mode & 0o777) == 0o600
+        monkeypatch.setenv("CLOSEOS_PQC_PUBKEY_FP", "0" * 64)
+        r_bad = client.post("/api/audit/verify-pqc").json()
+        assert r_bad["valid"] is False
+
 
 # =========================================================================== ElevenLabs voice briefing
 class FakeTransport:
@@ -310,56 +320,39 @@ class TestN8nChase:
 
 # =========================================================================== practice queue
 class TestPracticeQueue:
-    def test_fallback_five_clients(self, client, monkeypatch):
-        import importlib
-
-        real = importlib.import_module
-
-        def no_triage(name, *a, **k):
-            if name == "backend.ingest.practice_triage":
-                raise ModuleNotFoundError(name=name)
-            return real(name, *a, **k)
-
-        monkeypatch.setattr(importlib, "import_module", no_triage)
-        r = client.get("/api/practice/queue").json()
-        assert r["source"] == "deterministic_fallback"
-        assert r["as_of"] == "2026-12-07"
-        ids = [c["client_id"] for c in r["clients"]]
-        assert sorted(ids) == sorted(["larkhall", "hughes", "carter", "marram-moth", "jordan-lee"])
-        assert [c["priority"] for c in r["clients"]] == [1, 2, 3, 4, 5]
-        by = {c["client_id"]: c for c in r["clients"]}
-        assert by["hughes"]["overdue_obligations"] >= 1 and by["hughes"]["rag"] == "red"
-        assert by["larkhall"]["engine"]["critical_security_alerts"] == 2
-        assert by["larkhall"]["monthly_fee_gbp"] == "380.00"
-        assert r == client.get("/api/practice/queue").json(), "fallback must be deterministic"
-
-    def test_uses_practice_triage_when_available(self, client, monkeypatch):
-        import importlib
-        import types
-
-        fake = types.ModuleType("backend.ingest.practice_triage")
-        fake.get_practice_queue = lambda: {"as_of": "2026-12-07", "clients": [{"client_id": "larkhall", "priority": 1}]}
-        real = importlib.import_module
-        monkeypatch.setattr(importlib, "import_module", lambda n, *a, **k: fake if n == "backend.ingest.practice_triage" else real(n, *a, **k))
+    def test_practice_queue_five_clients(self, client):
         r = client.get("/api/practice/queue").json()
         assert r["source"] == "practice_triage"
-        assert r["clients"] == [{"client_id": "larkhall", "priority": 1}]
+        assert r["as_of"] == "2026-12-07"
+        queue = r["queue"]
+        assert len(queue) == 5
+        assert sorted(c["client_slug"] for c in queue) == sorted(["larkhall", "hughes", "carter", "marram-moth", "jordan-lee"])
+        assert [c["rank"] for c in queue] == [1, 2, 3, 4, 5]
+        for row in queue:
+            if row.get("filing_type"):
+                assert row["obligation"] == row["filing_type"]
+        by = {c["client_slug"]: c for c in queue}
+        assert by["jordan-lee"]["risk_level"] == "CRITICAL" and len(by["jordan-lee"]["flags"]) >= 1
+        assert by["hughes"]["risk_level"] == "HIGH"
 
-    def test_triage_failure_falls_back(self, client, monkeypatch):
-        import importlib
-        import types
+    def test_practice_queue_as_of_forwarded(self, client):
+        r_default = client.get("/api/practice/queue").json()
+        r_earlier = client.get("/api/practice/queue?as_of=2026-12-01").json()
+        assert r_earlier["as_of"] == "2026-12-01"
+        by_def = {c["client_slug"]: c for c in r_default["queue"]}
+        by_ear = {c["client_slug"]: c for c in r_earlier["queue"]}
+        assert by_ear["larkhall"]["days_to_deadline"] - by_def["larkhall"]["days_to_deadline"] == 6
 
-        fake = types.ModuleType("backend.ingest.practice_triage")
 
-        def boom():
-            raise RuntimeError("upstream bug")
-
-        fake.get_practice_queue = boom
-        real = importlib.import_module
-        monkeypatch.setattr(importlib, "import_module", lambda n, *a, **k: fake if n == "backend.ingest.practice_triage" else real(n, *a, **k))
-        r = client.get("/api/practice/queue").json()
-        assert r["source"] == "deterministic_fallback" and "RuntimeError" in r["fallback_reason"]
-        assert len(r["clients"]) == 5
+def test_price_audit_lines_only_price_variance(client):
+    r = client.get("/api/security/price-audit").json()
+    assert len(r["lines"]) == 1
+    assert r["lines"][0]["code"] == "price_variance"
+    assert r["lines"][0]["invoice_id"] == "PM-2026-1018"
+    assert Decimal(r["lines"][0]["variance_gbp"]) > 0
+    assert {f["code"] for f in r["findings"]} == {"price_variance", "vat_rate_mismatch", "einvoice_mismatch"}
+    assert r["total_overcharge_vat_gbp"] == "752.00"
+    assert r["total_overcharge_gross_gbp"] == "912.00"
 
 
 # =========================================================================== error contracts
@@ -371,6 +364,7 @@ class TestPracticeQueue:
     ("POST", "/api/exceptions/EXC-Q2/decide", {"decision": "delete"}, 422),
     ("GET", "/api/files/..%2F..%2FSPEC.md", None, 404),
     ("GET", "/api/files/does-not-exist.pdf", None, 404),
+    ("GET", f"/api/receipts/{quote(RECEIPT)}", None, 404),
 ])
 def test_error_contracts(client, method, url, body, status):
     assert _call(client, method, url, body).status_code == status

@@ -7,7 +7,6 @@ import threading
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
-from types import MappingProxyType
 
 from .money import s
 
@@ -157,6 +156,3 @@ class AuditLog:
                 return False
             prev = ev.hash
         return True
-
-
-FROZEN = MappingProxyType  # re-export helper for read-only views
