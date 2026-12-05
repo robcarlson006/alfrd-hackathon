@@ -152,7 +152,7 @@ def parse_peppol_xml(path: Path | str) -> ParsedInvoice:
         issue_date=issue, due_date=_iso(_t(root, "cbc:DueDate"), src, "DueDate"), currency=currency,
         subtotal=subtotal, vat_amount=vat, total=total,
         fx_rate_gbp=hmrc_rate(currency, issue) if issue else None,
-        template_version="peppol-bis-3.0",
+        template_version="peppol_ubl",
         bank_sort_code=normalise_sort_code(_t(pm, "cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID")),
         bank_account=_t(pm, "cac:PayeeFinancialAccount/cbc:ID"),
         counterparty_vat=_t(supplier, "cac:PartyTaxScheme/cbc:CompanyID"),

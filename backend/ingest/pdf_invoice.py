@@ -1,7 +1,7 @@
 """pypdf text extractor for supplier bills, Larkhall sales invoices and export invoices.
 
 Larkhall sales invoices changed template after LCR-1238: up to and including LCR-1238 they use
-the LibreFranklin layout ("lcr-v1-pre-1238"); from LCR-1239 the Geist layout ("lcr-v2-post-1238").
+the LibreFranklin layout ("pre_1238"); from LCR-1239 the Geist layout ("post_1238").
 The template is detected from embedded fonts first and the invoice number second, and both
 layouts are parsed by the same label-anchored extraction so either one yields a ParsedInvoice.
 
@@ -69,12 +69,12 @@ def _detect_template(is_sales: bool, invoice_id: str, fonts: set[str]) -> str:
         primary = sorted(f for f in fonts if f not in ("Helvetica", "GeistMono")) or sorted(fonts)
         return f"supplier-pdf:{primary[0] if primary else 'unknown'}"
     if "LibreFranklinThin" in fonts or "LibreFranklin" in fonts:
-        return "lcr-v1-pre-1238"
+        return "pre_1238"
     if "Geist" in fonts:
-        return "lcr-v2-post-1238"
+        return "post_1238"
     m = re.search(r"LCR-(\d+)", invoice_id)
     if m:
-        return "lcr-v1-pre-1238" if int(m.group(1)) <= LCR_TEMPLATE_SWITCH else "lcr-v2-post-1238"
+        return "pre_1238" if int(m.group(1)) <= LCR_TEMPLATE_SWITCH else "post_1238"
     return "lcr-unknown"
 
 
