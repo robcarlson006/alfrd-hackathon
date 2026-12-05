@@ -75,6 +75,7 @@ FORBIDDEN_HOME_PREFIX = "/" + "Users" + "/"
 IGNORED_DIRS = {
     ".git",
     ".worktrees",
+    ".stress",
     ".venv",
     "venv",
     "node_modules",

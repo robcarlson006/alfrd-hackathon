@@ -36,3 +36,6 @@ build/
 # Logs
 *.log
 npm-debug.log*
+
+# Stress loop state (worktree, venv, logs)
+.stress/
