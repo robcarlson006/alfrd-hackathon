@@ -506,7 +506,11 @@ _DEFAULT_PQC_SEED_PATH = REPO_ROOT / ".local" / "pqc_seed.bin"
 
 def _pqc_seed_path() -> Path:
     raw = os.environ.get("CLOSEOS_PQC_SEED_PATH", "").strip()
-    return Path(raw) if raw else _DEFAULT_PQC_SEED_PATH
+    if raw:
+        return Path(raw)
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "pqc_seed.bin"
+    return _DEFAULT_PQC_SEED_PATH
 
 
 def _load_pqc_ledger() -> PQCAuditLedger:

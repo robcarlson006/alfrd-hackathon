@@ -49,3 +49,4 @@ demo/remotion/node_modules/
 # Xcode / iOS
 DerivedData/
 xcuserdata/
+.vercel
