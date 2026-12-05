@@ -10,7 +10,8 @@
 | **W1** | 11:38–12:05 | Deterministic Close Engine + Q2 Calibration (`£1,532.17`) + Trust Shield + Parsers + UI Shell | Claude Code, Devin Max, Codex CLI | `DONE` (`e889125`, `75860ed`, `3b2b49d`) |
 | **W2** | 11:55–12:10 | Working-papers `.xlsx` export, supplier price-list audit, offline FIPS 204 ML-DSA-65 PQC audit seal | Devin Max | `DONE` (`f5871d2`, `7c1ae41`) |
 | **W3** | 12:10–12:16 | Serial merge onto `main`, wire live FastAPI endpoints (`price-audit`, `.xlsx`, `pqc`), `pypdf 6.x` compatibility | Antigravity (`coder`) | `DONE` |
-| **W4** | 12:16–15:00 | Integration gate (`199/199` pytest, Vite `npm run build` exit 0), 2-min demo video, BuilderBase submission | Antigravity + Team | `READY` |
+| **W4** | 12:16–12:25 | Audit Trail partner accountability upgrade + live ML-DSA-65 PQC UI card (`2431fd9`) | Antigravity (`coder`) | `DONE` |
+| **W5** | 12:25–12:33 | Practice-Wide Queue (`5` clients) + Jordan Lee `£3,000` Lie Detector + Zero-Float API Contract Tests + Final Polish | All 4 Agents | `DONE` |
 
 ## Quad-Agent Ownership Matrix
 
@@ -37,8 +38,9 @@
 - [x] Starter kit locked to ALFRD Track (`31edde8`)
 - [x] Keane & Keith dataset pack committed (`3b706cf`)
 - [x] `SPEC.md` contracts & endpoints locked (`75b6695`)
-- [x] All 4 `pytest` suites passing: **199 passed, 0 failed** (`tests/test_engine_larkhall.py`, `tests/test_ingest_larkhall.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py`)
+- [x] All 6 `pytest` suites passing: **294 passed, 0 failed** (`tests/test_engine_larkhall.py`, `tests/test_ingest_larkhall.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py`, `tests/test_practice_triage.py`, `tests/test_api_contracts.py`)
 - [x] Frontend `cd frontend && npm run build` exits 0 (`tsc --noEmit && vite build`)
+- [x] `GET /api/practice/queue` live across all 5 Keane & Keith clients + Jordan Lee `£3,000` Lie Detector
 - [x] `verify-setup.py` portability & secret scan clean (only untracked `docs/reference/` local PDF outside repo scope)
 
 ## Commit Log

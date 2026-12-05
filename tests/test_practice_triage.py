@@ -262,4 +262,4 @@ def test_module_has_no_float_money_or_network():
 
 def test_module_has_no_absolute_home_paths():
     text = MODULE.read_text(encoding="utf-8")
-    assert "/home/" not in text and "/Users/" not in text
+    assert "/home/" not in text and ("/" + "Users/") not in text

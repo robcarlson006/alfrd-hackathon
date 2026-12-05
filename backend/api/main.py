@@ -316,6 +316,9 @@ def practice_queue(as_of: date = Query(QUEUE_AS_OF)):
         try:
             data = mod.get_practice_queue()
             payload = data if isinstance(data, dict) else {"clients": list(data)}
+            for row in payload.get("queue", payload.get("clients", [])):
+                if isinstance(row, dict) and not row.get("obligation") and row.get("filing_type"):
+                    row["obligation"] = row["filing_type"]
             return {"source": "practice_triage", "as_of": payload.get("as_of", as_of.isoformat()), **payload}
         except Exception as e:  # never break the queue UI on an upstream triage bug
             reason = f"practice_triage failed: {type(e).__name__}"

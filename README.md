@@ -66,15 +66,37 @@ python3 scripts/verify-setup.py
 ## Submission Details
 
 ### Route / Client / Level
-- **Route:** Close *(TBD: confirm final route — Close / Chase / Advise)*
-- **Target Client(s):** Larkhall Coffee Roasters (`larkhall`) *(TBD: add any additional clients covered)*
-- **Level Reached:** Level 1 *(TBD: update to Level 2 / Level 3 upon completion)*
+- **Route:** Close (Level 3) + Chase (Level 2) + Advise (Level 2)
+- **Target Client(s):** **Larkhall Coffee Roasters Ltd** (`larkhall` deep close) + **Practice-Wide Queue** across all 5 Keane & Keith clients (`larkhall`, `hughes`, `carter`, `marram-moth`, `jordan-lee`)
+- **Showcase:** `yes`
+
+### Key Verified Capabilities
+- **Exact Q2 Calibration (`£1,532.17`)**: Reproduces `firm/hmrc-api/vat-return-26A2-larkhall.json` (`vatDueSales: £3,436.27`, `vatReclaimedCurrPeriod: £1,904.10`, `netVatDue: £1,532.17`) to the exact penny using Python `decimal.Decimal` (`ROUND_HALF_UP`).
+- **Q3 Close & `this-week/` Multimodal Resolution**: Reconciles Lloyds CSV, Stripe, TillPoint (`VFOOD7720` vs `VFOOD4220`), Peppol UBL XML, USD exports (`VAT Notice 703`), and `LCR-1238+` template switch; ingests Maya's `.opus` voice note + 2 receipt photos to auto-clear Q1 (`£300` float) and 2 card receipts.
+- **Trust Shield & Price-List Audit**: Quarantines `brewline_equipment_BE-4289.pdf` (`THREAT-INJ-001` prompt injection), blocks `2026-11-20_1018_bluebell_bank_update.eml` (`THREAT-BEC-001` BEC phishing vs Peppol `BCI-5549.xml`), and flags **£912.00** in supplier overcharges/VAT errors (`GET /api/security/price-audit`).
+- **Practice-Wide Queue & Jordan Lee `£3,000` Lie Detector**: `GET /api/practice/queue` prioritizes all 5 Keane & Keith clients and surfaces the `CRITICAL` contradiction between Jordan Lee's AI assistant email (claiming `£3,000` business income) and Jordan's own voice transcript (personal savings transfer).
+- **Pocket FD & Steamline 60-Day Cash-Cliff Simulator**: Bridges Q3 profit to Thameside Bank cash and simulates the 1,400 kg/mo Steamline Coffee 60-day wholesale deal over 12 weeks.
+- **Post-Quantum Audit Seal (NIST FIPS 204 · ML-DSA-65) & Partner Accountability**: Offline-verifiable SHA3-256 + ML-DSA-65 cryptographic seal (`POST /api/audit/verify-pqc`, `POST /api/audit/tamper-test`, `GET /api/audit/pqc-bundle.json`), zero bare `"auto"` actors, and live partner sign-off (`POST /api/audit/sign-off`).
+- **Tom Harlow-Style Working Papers (`.xlsx`)**: 6-sheet Excel export (`W0..W5`) via `GET /api/exports/working-papers.xlsx`.
 
 ### Demo Video
 - **Link:** `TBD` *(<= 2 min Loom or unlisted YouTube walkthrough recorded before 15:00)*
 
 ### Evidence to Verify
-- Starter bank data & schema validation:
+- **Run full backend & integration test suite (294 tests across 6 suites)**:
+  ```bash
+  /usr/local/bin/python3 -m pytest
+  ```
+- **Build institutional FinOps console**:
+  ```bash
+  cd frontend && npm install && npm run build
+  ```
+- **Run live stack locally**:
+  ```bash
+  uvicorn backend.api.main:app --port 8000
+  cd frontend && npm run dev
+  ```
+- **Starter bank data & portability checks**:
   ```bash
   python3 data/keane-keith-pack/starter/hello_world.py larkhall
   python3 data/keane-keith-pack/starter/check.py
