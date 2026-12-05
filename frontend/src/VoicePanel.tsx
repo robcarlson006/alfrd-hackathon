@@ -8,7 +8,7 @@ import type { VoiceAnswer, VoiceSession } from './api';
 import { Badge, Loading } from './ui';
 
 type Status = 'connecting' | 'idle' | 'listening' | 'processing' | 'speaking' | 'ended' | 'unavailable';
-type Turn = { id: number; question: string; answer?: VoiceAnswer; error?: string };
+type Turn = { id: number; sessionId: string; question: string; answer?: VoiceAnswer; error?: string };
 
 const statusLabel: Record<Status, string> = {
   connecting: 'Starting session', idle: 'Ready', listening: 'Microphone on', processing: 'Retrieving answer',
@@ -101,6 +101,7 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
   const stream = useRef<MediaStream | undefined>(undefined);
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
   const mutedRef = useRef(muted);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | undefined>(undefined);
   const nextId = useRef(0);
   const canRecord = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && Boolean(recorderMime());
 
@@ -113,7 +114,10 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
   const stopSpeaking = useCallback(() => {
     audio.current?.pause();
     audio.current = undefined;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (utteranceRef.current) {
+      utteranceRef.current = undefined;
+      window.speechSynthesis.cancel();
+    }
   }, []);
 
   const releaseMic = useCallback(() => {
@@ -161,10 +165,21 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
   }, [muted, stopSpeaking]);
 
   const speakWithBrowser = useCallback((text: string) => {
-    if (!('speechSynthesis' in window)) { setStatus('idle'); return; }
+    const voices = 'speechSynthesis' in window ? window.speechSynthesis.getVoices().filter(voice => voice.localService) : [];
+    const voice = voices.find(option => option.lang === 'en-GB') ?? voices.find(option => option.lang.startsWith('en'));
+    if (!voice) {
+      setStatus('idle');
+      setNotice('No on-device voice is available. Read the answer below.');
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-GB';
-    utterance.onend = utterance.onerror = () => setStatus(current => current === 'speaking' ? 'idle' : current);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.onend = utterance.onerror = () => {
+      if (utteranceRef.current === utterance) utteranceRef.current = undefined;
+      setStatus(current => current === 'speaking' ? 'idle' : current);
+    };
+    utteranceRef.current = utterance;
     setStatus('speaking');
     window.speechSynthesis.speak(utterance);
   }, []);
@@ -189,7 +204,7 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
     if (!active) return;
     stopSpeaking();
     const id = nextId.current++;
-    setTurns(previous => [...previous, { id, question: typeof question === 'string' ? question : '' }]);
+    setTurns(previous => [...previous, { id, sessionId: active.id, question: typeof question === 'string' ? question : '' }]);
     setStatus('processing');
     setNotice('');
     try {
@@ -215,13 +230,18 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
 
   async function startRecording() {
     const mimeType = recorderMime();
-    if (!mimeType || !sessionRef.current) return;
+    const active = sessionRef.current;
+    if (!mimeType || !active) return;
     stopSpeaking();
     let media: MediaStream;
     try {
       media = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setNotice('Microphone access was not granted. Type your question instead.');
+      if (sessionRef.current === active) setNotice('Microphone access was not granted. Type your question instead.');
+      return;
+    }
+    if (sessionRef.current !== active) {
+      media.getTracks().forEach(track => track.stop());
       return;
     }
     stream.current = media;
@@ -327,7 +347,7 @@ export function VoicePanel({ offline, onClose }: { offline: boolean; onClose: ()
             </div>
           )}
           {turns.length > 0 && <h3 style={{ marginTop: 4 }}>Transcript</h3>}
-          {turns.map(turn => <AnswerCard key={turn.id} turn={turn} disabled={!live || busy} onFollowUp={text => { void submit(text); }} />)}
+          {turns.map(turn => <AnswerCard key={turn.id} turn={turn} disabled={!live || busy || status === 'listening' || turn.sessionId !== session?.id} onFollowUp={text => { void submit(text); }} />)}
           {!turns.length && live && (
             <p className="empty-state">Ask about a client, period, finding or source record. Voice cannot change figures, findings or filing status.</p>
           )}
