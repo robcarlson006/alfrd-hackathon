@@ -86,11 +86,12 @@ class N8nClient:
 
     def escalate_security_alert(self, alert: dict[str, Any]) -> EscalationResult:
         """Convenience wrapper for SPEC SecurityAlert dicts (e.g. bank-detail change BEC alerts)."""
+        sev = str(alert.get("severity") or "").lower()
         return self.escalate(
-            event_type=f"security.{alert.get('alert_type', 'alert')}",
-            severity="critical" if alert.get("severity") in ("high", "critical") else "warning",
-            summary=str(alert.get("reason") or alert.get("summary") or "security alert"),
-            details={k: v for k, v in alert.items() if k not in ("reason", "summary")},
+            event_type=f"security.{alert.get('category') or alert.get('alert_type') or 'alert'}",
+            severity="critical" if sev in ("high", "critical") else "warning",
+            summary=str(alert.get("title") or alert.get("reason") or alert.get("summary") or "security alert"),
+            details={k: v for k, v in alert.items() if k not in ("title", "reason", "summary")},
             idempotency_key=alert.get("id"),
         )
 
