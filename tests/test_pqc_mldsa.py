@@ -143,6 +143,18 @@ def test_canonical_json_rejects_floats_and_non_deterministic_values(bad):
         canonical_json(bad)
 
 
+def test_canonical_json_decimals_use_fixed_point_not_exponent():
+    assert canonical_json({"a": Decimal("1E+3"), "b": Decimal("1.0E-2")}) == b'{"a":"1000","b":"0.010"}'
+
+
+def test_tamper_test_handles_exponent_form_decimal_input():
+    led = PQCAuditLedger.from_seed(SEED)
+    led.append_event("PAYMENT", {"amount": Decimal("1E+3")})
+    report = tamper_test(led.export_offline_bundle(), 0)
+    assert report["original_amount"] == "1000" and report["tampered_amount"] == "1000.01"
+    assert report["tamper_detected"]
+
+
 def test_append_event_rejects_float_payload(ledger):
     with pytest.raises(CanonicalJSONError):
         ledger.append_event("BAD", {"amount": 10.01})
@@ -160,6 +172,9 @@ def test_key_and_signature_sizes(ledger, bundle):
 
 def test_seed_roundtrip_reproduces_keypair(tmp_path, ledger):
     path = tmp_path / "audit-seal.seed"
+    ledger.save_seed_file(path)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    path.chmod(0o644)
     ledger.save_seed_file(path)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     reloaded = PQCAuditLedger.load_seed_file(path)
@@ -305,6 +320,24 @@ def test_vat_seal_snapshot_tamper_detected(bundle):
     result = verify_offline_bundle(bundle)
     assert not result["valid"]
     assert "snapshot_sha3_256 mismatch" in result["first_failure"]
+
+
+def test_stripped_vat_seal_detected(bundle):
+    bundle["vat_seal"] = None
+    result = verify_offline_bundle(bundle)
+    assert not result["valid"]
+    assert result["first_failure"] == "head_seal: vat_seal missing, stale or substituted"
+
+
+def test_stale_vat_seal_detected(ledger):
+    stale = ledger.vat_seal
+    ledger.seal_vat_return({**vat_return(), "box_5": Decimal("2500.00")}, working_papers(), period="2026-Q3")
+    bundle = ledger.export_offline_bundle()
+    assert verify_offline_bundle(bundle)["valid"]
+    bundle["vat_seal"] = stale
+    result = verify_offline_bundle(bundle)
+    assert not result["valid"]
+    assert result["first_failure"] == "head_seal: vat_seal missing, stale or substituted"
 
 
 def test_truncated_bundle_detected_by_head_seal(bundle):

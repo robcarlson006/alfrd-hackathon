@@ -60,7 +60,13 @@ _VAT_SEAL_SIGNED_FIELDS = (
     "algorithm",
     "public_key_fingerprint",
 )
-_HEAD_SIGNED_FIELDS = ("event_count", "chain_head_sha3_256", "algorithm", "public_key_fingerprint")
+_HEAD_SIGNED_FIELDS = (
+    "event_count",
+    "chain_head_sha3_256",
+    "vat_seal_event_sha3_256",
+    "algorithm",
+    "public_key_fingerprint",
+)
 _MONEY_RE = re.compile(r"^-?\d+(\.\d+)?$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -263,6 +269,7 @@ class PQCAuditLedger:
             head = {
                 "event_count": len(self._events),
                 "chain_head_sha3_256": self.chain_head,
+                "vat_seal_event_sha3_256": self._vat_seal["event_sha3_256"] if self._vat_seal else None,
                 "algorithm": ALGORITHM,
                 "public_key_fingerprint": self._fingerprint,
             }
@@ -374,12 +381,19 @@ def _verify_vat_seal(public_key: MLDSA65PublicKey, fingerprint: str, seal: Any, 
     _verify_signature(public_key, seal["signature_b64"], message, _CTX_VAT_SEAL, "vat_seal")
 
 
-def _verify_head(public_key: MLDSA65PublicKey, fingerprint: str, head: Any, events: list, chain_head: str) -> None:
+def _verify_head(
+    public_key: MLDSA65PublicKey, fingerprint: str, head: Any, events: list, chain_head: str, vat_seal: Any
+) -> None:
     _require(isinstance(head, dict), "head_seal: missing")
     missing = [f for f in (*_HEAD_SIGNED_FIELDS, "signature_b64") if f not in head]
     _require(not missing, f"head_seal: missing fields {missing}")
     _require(head["event_count"] == len(events), "head_seal: event_count mismatch (events added or truncated)")
     _require(head["chain_head_sha3_256"] == chain_head, "head_seal: chain head mismatch")
+    exported_seal_hash = vat_seal["event_sha3_256"] if isinstance(vat_seal, dict) else None
+    _require(
+        head["vat_seal_event_sha3_256"] == exported_seal_hash,
+        "head_seal: vat_seal missing, stale or substituted",
+    )
     _require(head["algorithm"] == ALGORITHM and head["public_key_fingerprint"] == fingerprint, "head_seal: key/algorithm mismatch")
     message = canonical_json(_subset(head, _HEAD_SIGNED_FIELDS))
     _verify_signature(public_key, head["signature_b64"], message, _CTX_HEAD, "head_seal")
@@ -403,7 +417,7 @@ def verify_offline_bundle(bundle: dict, *, expected_public_key_fingerprint: str 
             verified += 1
         if bundle.get("vat_seal") is not None:
             _verify_vat_seal(public_key, fingerprint, bundle["vat_seal"], events)
-        _verify_head(public_key, fingerprint, bundle.get("head_seal"), events, prev_hash)
+        _verify_head(public_key, fingerprint, bundle.get("head_seal"), events, prev_hash, bundle.get("vat_seal"))
     except _VerificationFailure as exc:
         failure = str(exc)
     except Exception as exc:  # malformed input must never verify
