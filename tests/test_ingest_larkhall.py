@@ -231,7 +231,7 @@ def test_peppol_extracts_supplier_bank_details():
     assert (inv.bank_sort_code, inv.bank_account) == ("12-35-10", "81002345")
     assert (inv.subtotal, inv.vat_amount, inv.total) == (Decimal("4324.00"), Decimal("0.00"), Decimal("4324.00"))
     assert inv.lines[0].quantity == Decimal("460") and inv.lines[0].vat_category == "Z"
-    assert inv.template_version == "peppol-bis-3.0" and not inv.warnings
+    assert inv.template_version == "peppol_ubl" and not inv.warnings
 
 
 UBL_CREDIT_NOTE = """<?xml version="1.0" encoding="UTF-8"?>
@@ -275,8 +275,8 @@ def test_peppol_rejects_malformed_and_dtd(tmp_path):
 
 @needs_pack
 @pytest.mark.parametrize("name,template", [
-    ("LCR-1237", "lcr-v1-pre-1238"), ("LCR-1238", "lcr-v1-pre-1238"),
-    ("LCR-1239", "lcr-v2-post-1238"), ("LCR-1276", "lcr-v2-post-1238"),
+    ("LCR-1237", "pre_1238"), ("LCR-1238", "pre_1238"),
+    ("LCR-1239", "post_1238"), ("LCR-1276", "post_1238"),
 ])
 def test_sales_invoice_pdf_both_layouts(name, template):
     inv = parse_invoice_pdf(CLIENT / "sales-invoices" / f"{name}.pdf")
@@ -295,7 +295,7 @@ def test_all_pdfs_parse_with_consistent_totals():
         templates.add(inv.template_version)
         assert inv.lines, p.name
         assert not [w for w in inv.warnings if "!=" in w], (p.name, inv.warnings)
-    assert {"lcr-v1-pre-1238", "lcr-v2-post-1238"} <= templates
+    assert {"pre_1238", "post_1238"} <= templates
 
 
 @needs_pack
@@ -551,3 +551,55 @@ def test_empty_env_var_means_dry_run(monkeypatch):
     monkeypatch.setenv("ELEVENLABS_API_KEY", "")
     monkeypatch.setenv("N8N_WEBHOOK_URL", "")
     assert ElevenLabsClient().mode == "dry_run" and N8nClient().mode == "dry_run"
+
+
+# --------------------------------------------------------------------------- review regressions
+
+def test_peppol_prepaid_invoice_keeps_zero_payable(tmp_path):
+    xml = UBL_CREDIT_NOTE.replace('<cbc:PayableAmount currencyID="USD">120.00', '<cbc:PayableAmount currencyID="USD">0.00')
+    assert parse_peppol_xml(_write(tmp_path, "pp.xml", xml)).total == Decimal("0.00")
+
+
+def test_peppol_bad_date_is_ingest_error(tmp_path):
+    xml = UBL_CREDIT_NOTE.replace("2026-11-20", "2026-13-40")
+    with pytest.raises(IngestError):
+        parse_peppol_xml(_write(tmp_path, "bd.xml", xml))
+
+
+def test_peppol_vat_uses_document_currency(tmp_path):
+    xml = UBL_CREDIT_NOTE.replace("<cac:TaxTotal>", '<cac:TaxTotal><cbc:TaxAmount currencyID="GBP">14.93</cbc:TaxAmount></cac:TaxTotal>\n <cac:TaxTotal>', 1)
+    assert parse_peppol_xml(_write(tmp_path, "vat.xml", xml)).vat_amount == Decimal("20.00")
+
+
+def test_bank_mentions_pair_closest_account():
+    from backend.ingest.eml import extract_bank_mentions
+    text = "Old: account number 11111111, sort code 01-01-01. New: account number 22222222, sort code 02-02-02."
+    assert [(m["sort_code"], m["account"]) for m in extract_bank_mentions(text)] == [
+        ("01-01-01", "11111111"), ("02-02-02", "22222222")]
+
+
+def test_eml_attached_message_is_hashed(tmp_path):
+    raw = ("From: a@x.test\r\nTo: b@y.test\r\nSubject: fwd\r\nMIME-Version: 1.0\r\n"
+           "Content-Type: multipart/mixed; boundary=\"BB\"\r\n\r\n--BB\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
+           "--BB\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"orig.eml\"\r\n\r\n"
+           "From: c@z.test\r\nSubject: inner\r\n\r\ninner body\r\n--BB--\r\n")
+    att = parse_eml(_write(tmp_path, "f.eml", raw)).attachments[0]
+    assert att.size_bytes > 0 and att.sha256 != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
+def test_csv_quoted_newline_stays_one_record(tmp_path):
+    text = ("available_on,balance_transaction_id,created,currency,description,fee,gross,net,reporting_category\n"
+            '2026-11-06 00:00:00,txn_1,2026-11-01 00:30:00,gbp,"Order\nline two",0.92,48.00,47.08,charge\n'
+            "2026-11-06 00:00:00,txn_2,2026-11-01 00:31:00,gbp,Next,0.00,1.00,1.00,charge\n")
+    rows = parse_stripe_csv(_write(tmp_path, "ml.csv", text))
+    assert [r.source_row for r in rows] == [2, 4] and rows[0].description == "Order\nline two"
+    body = HEADER + '\n01/11/2026,DEB,12-34-56,12345678,"MULTI\nLINE",10.00,,90.00\n'
+    assert parse_lloyds_csv(_write(tmp_path, "mlb.csv", body))[0].description == "MULTI\nLINE"
+
+
+def test_n8n_spec_security_alert_mapping(no_env):
+    r = N8nClient(clock=FIXED_CLOCK).escalate_security_alert(
+        {"id": "sa-1", "severity": "CRITICAL", "category": "bec_phishing", "title": "Bluebell bank change"})
+    body = json.loads(r.payload_json)
+    assert (body["severity"], body["event_type"], body["summary"]) == ("critical", "security.bec_phishing", "Bluebell bank change")
+    assert json.loads(N8nClient().escalate_security_alert({"severity": "MEDIUM"}).payload_json)["severity"] == "warning"
