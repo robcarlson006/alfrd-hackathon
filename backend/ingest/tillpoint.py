@@ -45,7 +45,7 @@ class TillItem(RecordMixin):
 def parse_tillpoint_csv(path: Path | str) -> list[TillItem]:
     path = Path(path)
     src = rel_source(path)
-    rows = csv_rows(path.read_text(encoding="utf-8-sig"))
+    rows = csv_rows(path.read_text(encoding="utf-8-sig"), src)
     if not rows:
         raise IngestError("empty TillPoint CSV", src)
     header = [h.strip() for h in rows[0][2]]

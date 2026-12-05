@@ -48,7 +48,7 @@ def parse_stripe_csv(path: Path | str) -> list[StripeTransaction]:
     """Auto-detects payout reconciliation vs activity reports from the header."""
     path = Path(path)
     src = rel_source(path)
-    rows = csv_rows(path.read_text(encoding="utf-8-sig"))
+    rows = csv_rows(path.read_text(encoding="utf-8-sig"), src)
     if not rows:
         raise IngestError("empty Stripe CSV", src)
     header = tuple(h.strip() for h in rows[0][2])

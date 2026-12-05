@@ -49,16 +49,23 @@ def rel_source(path: Path | str) -> str:
         return p.name
 
 
-def csv_rows(text: str) -> list[tuple[int, str, list[str]]]:
-    """(start_line, raw_record_text, cells) per non-blank CSV record; quoted newlines stay in one record."""
+def csv_rows(text: str, source_file: str | None = None) -> list[tuple[int, str, list[str]]]:
+    """(start_line, raw_record_text, cells) per non-blank CSV record; quoted newlines stay in one record.
+
+    Strict quoting: an unclosed or stray quote raises instead of silently swallowing later rows."""
     lines = text.splitlines(keepends=True)
-    reader = csv.reader(lines)
+    reader = csv.reader(lines, strict=True)
     out, consumed = [], 0
-    for cells in reader:
+    while True:
+        try:
+            cells = next(reader)
+        except StopIteration:
+            return out
+        except csv.Error as exc:
+            raise IngestError(f"malformed CSV quoting: {exc}", source_file, consumed + 1) from exc
         start, consumed = consumed + 1, reader.line_num
         if any(c.strip() for c in cells):
             out.append((start, "".join(lines[start - 1:consumed]).rstrip("\r\n"), cells))
-    return out
 
 
 def sha256_hex(data: bytes | str) -> str:

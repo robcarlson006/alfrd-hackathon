@@ -603,3 +603,12 @@ def test_n8n_spec_security_alert_mapping(no_env):
     body = json.loads(r.payload_json)
     assert (body["severity"], body["event_type"], body["summary"]) == ("critical", "security.bec_phishing", "Bluebell bank change")
     assert json.loads(N8nClient().escalate_security_alert({"severity": "MEDIUM"}).payload_json)["severity"] == "warning"
+
+
+def test_csv_unclosed_quote_raises(tmp_path):
+    text = ("available_on,balance_transaction_id,created,currency,description,fee,gross,net,reporting_category\n"
+            '2026-11-06 00:00:00,txn_1,2026-11-01 00:30:00,gbp,Order,0.92,48.00,47.08,"charge\n'
+            "2026-11-06 00:00:00,txn_2,2026-11-01 00:31:00,gbp,Next,0.00,1.00,1.00,charge\n")
+    with pytest.raises(IngestError) as exc:
+        parse_stripe_csv(_write(tmp_path, "uq.csv", text))
+    assert "quoting" in str(exc.value)

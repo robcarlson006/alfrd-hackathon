@@ -61,7 +61,7 @@ def parse_lloyds_csv(path: Path | str, *, id_prefix: str = "bank") -> list[BankT
     path = Path(path)
     src = rel_source(path)
     text = _decode(path.read_bytes())
-    rows = csv_rows(text)
+    rows = csv_rows(text, src)
     if not rows:
         raise IngestError("empty Lloyds CSV", src)
     header = rows[0][2]
