@@ -1,0 +1,107 @@
+# ALFRD Hackathon — Agents in the Middle (Keane & Keith)
+
+**Track 1:** Alfrd x Cognition — *Agents in the Middle (Autonomous Finance Operations)*  
+**Event:** ALFRD Hackathon (*"Building the Financial Infrastructure of Tomorrow"*), December 5, 2026 @ University of Westminster  
+**Showcase:** yes
+
+---
+
+## Problem Overview
+
+Small-business accounting sits in a messy middle: raw bank downloads, platform payouts (Stripe, Shopify, Etsy) net of fees and refunds, WhatsApp receipt photos, PDFs, spreadsheets, and late client emails. Accountants spend hours chasing missing evidence and reconciling figures by hand, while Making Tax Digital (MTD) is pushing millions of sole traders and landlords into quarterly reporting.
+
+Our goal is to build an autonomous finance operations agent that sits in that middle:
+1. **Ingest** raw client files as they arrive (no manual tidying).
+2. **Compute deterministically** using exact `decimal.Decimal` / integer minor-unit arithmetic (never LLM math).
+3. **Trace every number** back to its exact source file, row, and rule.
+4. **Escalate ambiguity** to the right person (bookkeeper, accountant, or client) instead of guessing.
+
+---
+
+## Repository & Dataset Layout
+
+```text
+.
+├── AGENTS.md                   # Shared operating rules for Claude Code, Codex CLI, and Devin
+├── CLAUDE.md                   # Claude Code entrypoint
+├── SPEC.md                     # Active project specification & data contracts
+├── README.md                   # This file (overview, quickstart, submission details)
+├── data/
+│   └── keane-keith-pack/       # Unpacked Keane & Keith synthetic accounting dataset
+│       ├── HANDBOOK.md         # Participant brief, routes (Close, Chase, Advise), judging guide
+│       ├── GLOSSARY.md         # UK accounting & tax glossary (VAT, CIS, MTD, PVA, C79, FRS 105)
+│       ├── DATA_DICTIONARY.md  # File format specifications, encodings, and quirks
+│       ├── DATA_MAP.md         # Entities, join keys, evidence chains, and temporal rules
+│       ├── reference/          # HMRC monthly exchange rates, UK bank holidays, UK tax rates
+│       ├── schema/             # JSON Schema (draft 2020-12) for transactions, docs, messages
+│       ├── starter/            # MIT-licensed Python starter, pre-loaded bank lines, validator
+│       ├── firm/               # Keane & Keith practice files, checklists, Fiona's inbox (.eml)
+│       ├── worked-examples/    # Closed June–August 2026 quarter (Larkhall, Marram & Moth)
+│       ├── clients/            # Sep–Nov 2026 raw files for all 5 clients (incl. PROFILE.md)
+│       └── this-week/          # Arrivals from 1–4 Dec 2026 (emails, chats, voice notes, feeds)
+├── docs/                       # Strategy, duo workflow, Devin playbook, FinOps UI design system
+├── scripts/                    # Worktree helper & starter kit verification (verify-setup.py)
+└── templates/                  # Institutional FinOps CSS design tokens (fintech-tokens.css)
+```
+
+---
+
+## Quickstart
+
+Requires **Python 3.10+** (standard library only for starter checks). Run from the repository root:
+
+```bash
+# 1. Inspect a client's pre-loaded bank lines (available: larkhall, hughes, carter, marram-moth, jordan-lee)
+python3 data/keane-keith-pack/starter/hello_world.py larkhall
+
+# 2. Validate all 21 starter bank source files (1,299 bank lines)
+python3 data/keane-keith-pack/starter/check.py
+
+# 3. Verify repository integrity, portability, and clean git state
+python3 scripts/verify-setup.py
+```
+
+---
+
+## Submission Details
+
+### Route / Client / Level
+- **Route:** Close *(TBD: confirm final route — Close / Chase / Advise)*
+- **Target Client(s):** Larkhall Coffee Roasters (`larkhall`) *(TBD: add any additional clients covered)*
+- **Level Reached:** Level 1 *(TBD: update to Level 2 / Level 3 upon completion)*
+
+### Demo Video
+- **Link:** `TBD` *(<= 2 min Loom or unlisted YouTube walkthrough recorded before 15:00)*
+
+### Evidence to Verify
+- Starter bank data & schema validation:
+  ```bash
+  python3 data/keane-keith-pack/starter/hello_world.py larkhall
+  python3 data/keane-keith-pack/starter/check.py
+  ```
+- Repository integrity & portability check:
+  ```bash
+  python3 scripts/verify-setup.py
+  ```
+- End-to-end product verification commands: `TBD` *(add test suite & demo run commands as modules land)*
+
+### Team Contributions
+- **Partner A:** `TBD` *(Backend / Deterministic Matching Engine / Integrations)*
+- **Partner B:** `TBD` *(Frontend FinOps Console / Demo Flow / Pitch & Video)*
+
+### How We Used Devin
+- `TBD` *(Document Devin Max playbooks used for file readers, connectors, or PR reviews)*
+
+### Built vs. Reused vs. Mocked
+- **Built during hackathon:** `TBD` *(Core reconciliation engine, exception triage, audit trail, UI)*
+- **Reused (pre-existing / open-source):**
+  - ALFRD Hackathon starter kit scaffolding (`AGENTS.md`, `scripts/`, `docs/`, `templates/fintech-tokens.css`)
+  - Keane & Keith synthetic dataset & MIT starter scripts (`data/keane-keith-pack/`)
+- **Mocked:** `TBD` *(List any mocked external APIs, e.g., HMRC sandbox or email/WhatsApp dispatch, if applicable)*
+
+---
+
+## Credits & Licenses
+
+- **Data Pack (`data/keane-keith-pack/`):** Licensed under Creative Commons Attribution 4.0 International (**CC BY 4.0**). Credit: **"Keane & Keith synthetic data, Alfrd"**. See [data/keane-keith-pack/LICENSE](data/keane-keith-pack/LICENSE).
+- **Starter Code (`data/keane-keith-pack/starter/`):** Licensed under the **MIT License**. See [data/keane-keith-pack/starter/LICENSE](data/keane-keith-pack/starter/LICENSE).
