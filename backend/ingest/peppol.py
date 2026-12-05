@@ -77,8 +77,11 @@ def _t(el: ET.Element | None, path: str) -> str | None:
     return found.text.strip() if found is not None and found.text else None
 
 
-def _iso(raw: str | None) -> date | None:
-    return date.fromisoformat(raw) if raw else None
+def _iso(raw: str | None, src: str, fld: str) -> date | None:
+    try:
+        return date.fromisoformat(raw) if raw else None
+    except ValueError as exc:
+        raise IngestError(f"{fld}: bad date {raw!r}", src) from exc
 
 
 def parse_peppol_xml(path: Path | str) -> ParsedInvoice:
@@ -139,10 +142,10 @@ def parse_peppol_xml(path: Path | str) -> ParsedInvoice:
         incl = m(totals, "cbc:TaxInclusiveAmount", "TaxInclusiveAmount")
         if incl is not None and subtotal + vat != incl:
             warnings.append(f"TaxExclusive {subtotal} + TaxAmount {vat} != TaxInclusive {incl}")
-    issue = _iso(_t(root, "cbc:IssueDate"))
+    issue = _iso(_t(root, "cbc:IssueDate"), src, "IssueDate")
     return ParsedInvoice(
         invoice_id=invoice_id, document_type=doc_type, counterparty=counterparty,
-        issue_date=issue, due_date=_iso(_t(root, "cbc:DueDate")), currency=currency,
+        issue_date=issue, due_date=_iso(_t(root, "cbc:DueDate"), src, "DueDate"), currency=currency,
         subtotal=subtotal, vat_amount=vat, total=total,
         fx_rate_gbp=hmrc_rate(currency, issue) if issue else None,
         template_version="peppol-bis-3.0",
