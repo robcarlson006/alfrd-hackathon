@@ -6,6 +6,16 @@ ALFRD Hackathon, Sat 5 Dec. Hacking ends **3 pm** (submit on BuilderBase). Final
 
 Alfrd stops and asks you. CloseCall gets the answer from the person who has it, in WhatsApp. Track 1, Chase route, aiming for Level 3.
 
+## Team (four people) and the minute plan
+
+- **Pansh:** builder, then café (12:25 to about 1:15 pm); then the Pay change, design, judge quotes, script and video edit.
+- **Rob:** backend; calls the 12:30 pm and 1 pm checkpoints.
+- **Clinton:** ingest, this-week/ folder, n8n, ElevenLabs; drives Devin.
+- **Gabriel:** Level 3 and wiring the UI.
+- **Devin** is Cognition's AI coding agent, a tool, not a teammate. Whoever hands it a task checks the output before merge.
+
+The minute-by-minute plan and every component with its owner are in the [handoff pack](https://claude.ai/artifact/3Uc9Mw4S8s1X1xmFgbW9eP).
+
 ## What Level 3 actually means (handbook, word for word)
 
 "Manage follow-ups across clients, handle replies from a client's assistant, and hand conflicting or unverified answers to Fiona." So, three parts:
@@ -27,6 +37,13 @@ Levels only describe scope; the handbook says a reliable Level 1 can score highl
 
 Free extras: side quests **Lie detector** (the Jordan part) and **Never seen it before** (the this-week/ file). Mention **ElevenLabs** and **n8n** out loud for the side tracks.
 
+**The three tools, each solving a real problem:**
+
+- **ElevenLabs** (Clinton): speech-to-text turns Sam's on-site voice note into evidence; a short spoken chase he can hear hands-free.
+- **n8n** (Clinton): a new this-week/ file starts ingest, replies route themselves, and Fiona's approval fires the next step, so she doesn't babysit five inboxes.
+- **Devin** (driven by Clinton): writes and runs the answer-key tests and the column-mapping check, so a wrong £ is caught before anyone sees it.
+- **Phone app:** the web app as a PWA on the iPhone (Sam has only a phone on site; Fiona approves between meetings). A native iOS wrapper on Rob's iPhone only if every Must passes by 1:45 pm; no App Store, since review won't land before 3 pm.
+
 ## Accuracy and security (accuracy over speed)
 
 - **Every £ from code,** checked against a hand-written answer key. No source, no claim.
@@ -38,18 +55,18 @@ Free extras: side quests **Lie detector** (the Jordan part) and **Never seen it 
 ## The demo flow
 
 1. Find Sam's 3 open items from the raw pack, no hand edits.
-2. n8n sends one WhatsApp chase.
+2. n8n sends one WhatsApp chase, with an ElevenLabs audio version.
 3. Sam replies with a voice note; ElevenLabs transcribes it.
 4. Read the new bank file and receipt photo.
 5. Clear what's answered, nudge only the ignored item.
 6. Flag Brixmoor CIS to Fiona with the rule.
 7. Level 3: show the cross-client queue, Jordan's conflict, and the stop rule (2 unanswered asks or a disagreement goes to Fiona).
 
-## Real people (do this before 1 pm)
+## Real people (Pansh, 12:25 to about 1:15 pm)
 
-- **Builder:** Portland Hardware & Handyman, Great Portland St. Ask how their accountant chases them and whether they'd answer a WhatsApp voice note. Record a backup voice note, with consent.
+- **Builder:** Portland Hardware & Handyman, Great Portland St. Ask: how would you want your accountant to chase a missing receipt? Would you answer a WhatsApp voice note? What would make you ignore it? Ask to quote them by first name and business, record a short voice reply only if they agree, no phone numbers.
 - **Café:** Archetype, Attendant or Kasa. Same questions; the coffee receipt becomes a live test file.
-- **Fiona:** Rob's mom. What does she need to see before signing off?
+- **Fiona:** Rob's mom (Rob asks her). What does she need to see before signing off?
 - **The Pay line:** write down one thing someone said, change one thing because of it, and say both in the demo.
 
 ## Speak to the room
@@ -63,8 +80,8 @@ Put their own public lines on screen at these moments. Public posts only, never 
 
 ## Checkpoints
 
-- **12:30 pm:** WhatsApp sending? If not, switch to a Telegram bot through n8n.
-- **1 pm:** Sam not end to end? Lock in Level 2.
+- **12:30 pm:** Rob calls it: WhatsApp sending? If not, switch to a Telegram bot through n8n.
+- **1 pm:** Rob calls it: Sam not end to end? Lock in Level 2.
 - **Before 3 pm:** ask an organiser about laptop on projector, mic and signal. If any is no, play recorded clips.
 - **Stretch, only after the core works:** sign Fiona's approvals and the message log with ML-DSA (Dilithium, FIPS 204), with a verified tick that breaks if an entry is edited.
 
@@ -72,7 +89,7 @@ Put their own public lines on screen at these moments. Public posts only, never 
 
 - Video, 2 minutes max (Loom or unlisted YouTube). Script waits until the product works.
 - A **new public** GitHub repo (the 4 existing repos stay private).
-- README: route, level reached, what existed before 10 am, each person's part, any Devin use.
+- README: route, level reached, what existed before 10 am, each person's part, ElevenLabs and n8n credited for what they do, Devin credited as a dev tool with what it built.
 - No code reused from Rob's NVDA pitch. Never pay for anything.
 
 **Video timing:** editing takes real time, so start recording by about 2 pm and freeze features earlier than 2:15 pm if needed. An open-source video editor from GitHub is an option; none is chosen yet.

@@ -1,9 +1,17 @@
 # ALFRD master plan (Quick read + full plan)
 
 # Quick read: CloseCall at ALFRD
-One page for Pansh and Rob. The full plan follows after this page.
+One page for the team: Pansh, Rob, Clinton and Gabriel. The full plan follows after this page.
 **Subject to change.** This plan is a starting point. We’ll upload it to Claude during the hackathon and update it once the brief and Alfrd’s data are out at 10 am.
 ## Update 11:55 am, Sat 5 Dec: everything decided since the 10 am plan
+### Update 12:30 pm: team, tools and phone app
+This replaces the roles, the Devin lines and the real-people timing anywhere below. The older "who does what" sections further down are history; where they differ, this wins. The minute-by-minute plan to 3 pm is section 16 of the handoff pack (phone copy: https://claude.ai/artifact/3Uc9Mw4S8s1X1xmFgbW9eP).
+Team, four people. Pansh: design, the story and standing out; visits Portland Hardware & Handyman, then a café nearby, alone, back about 1:15 pm; then the Pay change, UI polish, on-screen judge quotes, script and video edit. Rob: backend; calls the 12:30 pm and 1 pm checkpoints; asks his mom to play Fiona. Clinton: ingest, the watched this-week/ folder, n8n, WhatsApp or Telegram and ElevenLabs; drives Devin. Gabriel: Level 3 (the cross-client queue, replies from a client's assistant, conflicting or unverified answers to Fiona) and wiring Pansh's UI.
+Devin is Cognition's AI agent, a tool and not a teammate. Whoever hands Devin a task reviews its output before merge.
+The three tools, each solving a real problem. ElevenLabs: Sam hears the chase as a short voice note and his spoken reply is transcribed, so he can answer from site without typing. n8n: routes each reply to the right client and open item, so Fiona never sorts messages by hand. Devin: Clinton has it write and run the tests that check every pound against the answer key, so no wrong figure reaches Fiona. All three are Musts, shown in the video and credited in the README.
+Every component names the problem it solves for Sam or Fiona. Anything that can't is cut or moved to Stretch.
+Phone app: a PWA is a Should. A native iOS wrapper on Rob's iPhone through Xcode is a Stretch, only if every Must passes by 1:45 pm. No App Store or external TestFlight.
+Real-people questions: How would you want your accountant to chase a missing receipt? Would you answer a WhatsApp voice note? What would make you ignore it? Ask consent to quote by first name and business, record a voice reply only with consent, photograph a receipt only if shared, and take no phone numbers.
 This section holds what the team settled between 11:30 am and noon. Where it differs from the plan below, this section wins. The quick version is the [CloseCall: one-page game plan](https://claude.ai/artifact/MBMwLZJAnaDq3qb2DkWbmf).
 **Motto: accuracy over speed.** Every figure and claim in the build and the pitch has a source.
 ### Chase Level 3 and the scope rule
@@ -34,7 +42,7 @@ Not required: the handbook doesn't say judges hand over new files live. But a 5 
 - **Same steps after that:** match the new rows to Sam's open items, clear what's answered, flag the rest.
 - **Prove it:** run the held-back file (the research named the Thameside bank file) and show nothing was edited. Never hard-code column names; that is the usual thing that breaks this.
 **Open datasets, robustness test only:** [CORD receipts](https://github.com/clovaai/cord) and [invoices and receipts OCR](https://huggingface.co/datasets/mychen76/invoices-and-receipts_ocr_v1). They add no points on their own, because judges score the Keane & Keith pack. Use them once the core works.
-### Real people, before 1 pm
+### Real people (Pansh, back about 1:15 pm)
 - **Builder:** Portland Hardware & Handyman, 146 Great Portland St, 2 minutes' walk, open until 5 pm. Ask how their accountant chases them and whether they'd answer a WhatsApp voice note. Ask if one of them will send a 20-second voice note at about 4 pm as Sam; record a backup now, with consent.
 - **Other builders nearby:** Morrells Stores and W1 Hardware on Great Portland St (Morrells closes at 2 pm today); Screwfix Baker Street, a trade counter about 18 minutes' walk, open until 6 pm.
 - **Café as second client:** Archetype, Attendant or Kasa. Same two questions. Buy a coffee; the receipt becomes a live test file.
@@ -94,18 +102,18 @@ At the moment the demo shows each thing, put a small callout with the person's o
 ### Accuracy workflow until 3 pm
 - **One source of truth:** every number on screen comes from code reading the raw pack, never typed by hand or written by the model. A test fails the build if an AI message contains a £ figure code didn't compute.
 - **Answer key first:** write down by hand the right output for Sam (the 3 open items, the Brixmoor CIS difference of about £578, Calloway & Pike about £136) and check every run against it.
-- **Two-person check:** whoever didn't build a piece checks its numbers against the source row. Rob checks Devin's ingest, Devin checks Rob's logic, Pansh checks the story claims.
+- **Two-person check:** whoever didn't build a piece checks its numbers against the source row. Rob checks Clinton's ingest and answer key; Clinton's tests check Rob's logic; Pansh checks every story claim; Gabriel checks every figure in the video against the app; Rob checks the Level 3 logic Gabriel builds.
 - **Hold back one file:** keep a this-week/ file untouched and run it once, as the final test at about 2 pm. If it breaks, fix the code, never the file.
 - **Claims list:** every claim in the pitch (UK rules, Alfrd quotes, deadlines) has a source link in this doc. No link, no claim.
 - **Feature freeze at 2:15 pm, earlier if the video needs it:** after that, only fixes, the video and the README.
 ### Video and ElevenLabs
 - **Video:** editing takes real time, so start recording by about 2 pm and freeze features earlier than 2:15 pm if needed. The team may use an open-source video editor from GitHub; none is chosen yet. Two minutes maximum, script only once the product works.
-- **ElevenLabs:** Pansh's email isn't on the organisers' list, so the credits are stuck for him. Rob or Devin, whoever's email is on the list, claims them and wires up voice-note transcription. Until then build on the free plan; nothing changes in the demo.
+- **ElevenLabs:** Pansh's email isn't on the organisers' list, so the credits are stuck for him. Clinton, or whichever teammate's email is on the list, claims them and wires up voice-note transcription. Until then build on the free plan; nothing changes in the demo.
 ### Checkpoints and roles for today
 - **12:30 pm:** is WhatsApp sending? If not, switch to a Telegram bot through n8n.
 - **1 pm:** if Sam doesn't work end to end, lock in a solid Level 2.
 - **Before 3 pm:** ask an organiser about the laptop on the projector, a mic and signal in C2.12. If any is no, play the recorded clips.
-- **Roles:** Pansh on frontend, the story and the real-people interviews; Rob on backend; Devin on ingest and integrations. A teammate other than Pansh claims the ElevenLabs credits.
+- **Roles (updated 12:30 pm, see the top of this section): Pansh on design, the story and the real-people visits; Rob on backend and the checkpoints; Clinton on ingest, n8n and ElevenLabs, driving Devin; Gabriel on Level 3 and wiring the UI. A teammate other than Pansh claims the ElevenLabs credits.**
 ### Security checklist
 Pansh, 12 pm: "make sure that everything is secure and accurate". Do all of these before the repo goes public.
 - **Keys only in env vars:** ElevenLabs, WhatsApp/Meta, Telegram, n8n and model API keys live in environment variables or a .env file listed in .gitignore. Never commit them, and never show them in slides, the video or a screen share.
@@ -221,15 +229,15 @@ Users: finance leads, founders (view only), external accountants, and fractional
 ## Who does what
 - **Rob, backend/ (Claude Code, backend-builder agent):** router, pence matching, audit, POST /receipt and /ask, reusing budget.ts and the evidence tokens from nvda-live-pitch.
 - **Pansh, frontend/ (Antigravity, or Codex’s frontend role) and the story:** capture panel, ledger, exception drawer, proof panel, QR upload page, video and feedback.
-- **Devin, ingest/ and integrations/:** data checks and fixture tests (data-pipeline playbook); n8n and ElevenLabs adapters on dry-run mocks (integration-worker playbook).
+- **Clinton with Devin, ingest/ and integrations/:** data checks and fixture tests (data-pipeline playbook); n8n and ElevenLabs adapters on dry-run mocks (integration-worker playbook).
 - **Pansh, the video (Remotion):** Claude Code builds the scenes in the background from 10:30 am with placeholder numbers; at 2:15 pm the footage and real numbers go in. Rob checks every number on screen before the render.
-- **Voice board assistant:** Devin builds the ElevenLabs agent and the n8n approval flow, Rob the action endpoint that drafts and never posts, Pansh the voice panel. Details in the full plan.
+- **Voice board assistant: Clinton (with Devin) builds** the ElevenLabs agent and the n8n approval flow, Rob the action endpoint that drafts and never posts, Pansh the voice panel. Details in the full plan.
 - **Kit rules:** one worktree each with scripts/worktree.sh, never on main; update .memory/state.md at every merge.
 ## Model rule, in one line
 Code where code will do, then the smallest model that passes the checks, and a bigger one only when a check fails. Every step shows its model, time and cost.
 ## Timeline and tasks for today
 Times marked official come from the organisers’ schedule. Build tasks say TBD until the brief and Alfrd’s data go live at 10 am; fill them in from the data at 10:20 am. Where the build-day run sheet in the full plan differs, this table wins.
-| Time | Pansh (frontend, story, video) | Rob (backend) | Devin (ingest and integrations) |
+| Time | Pansh (frontend, story, video) | Rob (backend) | Clinton, with Devin (ingest and integrations) |
 |---|---|---|---|
 | 9:30 am (official: arrival) | Camera test in the box on the venue Wi-Fi; ask the organisers the 9:30 questions; look at the BuilderBase form for a side-challenge option; book an Alfrd mentor for about 12:40 pm | Check in; Wi-Fi test; pull the repos and run the setup check; keys into a local .env | Waits for the brief and the data |
 | 10:00 am (official: keynote, brief and data go live) | Run the ten-minute rule: tick what the data holds | Read the brief; draft SPEC.md | Waits for the brief and the data |
