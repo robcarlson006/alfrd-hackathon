@@ -3,26 +3,23 @@
 > Read automatically by `.claude/hooks/context-recall.py` on `SessionStart` and `PreCompact`. Keep concise and up to date.
 
 ## Current Phase
-- **Status**: Wave 0 — `SPEC.md` and `PROGRESS.md` locked for **Keane & Keith CloseOS (Larkhall Coffee Roasters Ltd)**.
-- **Next Action**: Launch parallel build streams:
-  - Claude Code (`./scripts/worktree.sh create feat-engine`)
-  - Devin Max (`feat/devin-parsers-integrations`)
-  - Codex CLI (`./scripts/worktree.sh create feat-ui`)
+- **Status**: Wave 4 Integrated on `main` — All 4 agent streams merged (`199/199` pytest passing, `npm run build` exit 0, live endpoints wired).
+- **Next Action**: Record 2-minute BuilderBase demo video (`uvicorn backend.api.main:app --port 8000` + `cd frontend && npm run dev`) and submit.
 
 ## Active Waves
 | Wave | Owner | Branch / Worktree | Owned Files | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | W0 | Antigravity | `main` | `SPEC.md`, `PROGRESS.md`, `.memory/state.md` | done |
-| W1 | Claude Code | `feat-engine` | `backend/engine/**`, `backend/api/**`, `tests/test_engine_*.py` | ready |
-| W1 | Devin Max | `feat/devin-parsers-integrations` | `backend/ingest/**`, `backend/integrations/**`, `tests/test_ingest_*.py` | ready |
-| W1 | Codex CLI | `feat-ui` | `frontend/**` | ready |
+| W1 | Claude Code | `feat-engine` -> `main` | `backend/engine/**`, `backend/api/**`, `tests/test_engine_*.py` | merged (`e889125`) |
+| W1-W2 | Devin Max | `feat/devin-*` -> `main` | `backend/ingest/**`, `backend/integrations/**`, `backend/security/**` | merged (`75860ed`, `f5871d2`, `7c1ae41`) |
+| W1 | Codex CLI | `feat/feat-ui` -> `main` | `frontend/**` | merged (`3b2b49d`) |
+| W3-W4 | Antigravity | `main` | Integration wiring, `pypdf 6.x` fix, `PROGRESS.md` | done |
 
 ## Decisions & Contracts
 - **Deterministic Math**: All monetary math in Python `decimal.Decimal` (`ROUND_HALF_UP`). JSON monetary fields serialized as decimal strings (never `float`).
 - **Q2 Calibration Target**: `netVatDue = "1532.17"` (`vatDueSales = "3436.27"`, `vatReclaimedCurrPeriod = "1904.10"`).
-- **Trust Shield Traps**: `BE-4289.pdf` (`THREAT-INJ-001` prompt injection) + `2026-11-20_1018_bluebell_bank_update.eml` (`THREAT-BEC-001` BEC phishing vs. `BCI-5549.xml`).
-- **UI**: Follow `docs/UI-DESIGN-SYSTEM.md` & `templates/fintech-tokens.css` (zero purple gradients, zero emojis, `tabular-nums`).
-- **Devin Max**: Dispatch only bounded tasks in `backend/ingest/**` and `backend/integrations/**` with zero overlap against local worktrees.
+- **Trust Shield & PQC**: `BE-4289.pdf` (`THREAT-INJ-001`), `bluebell_bank_update.eml` (`THREAT-BEC-001`), Price-List Audit (`/api/security/price-audit`), and FIPS 204 ML-DSA-65 (`/api/audit/verify-pqc`, `/api/audit/tamper-test`, `/api/audit/pqc-bundle.json`).
+- **UI**: Vite + React + TypeScript console in `frontend/` using `templates/fintech-tokens.css` (Wise / Linear / Stripe aesthetic).
 
 ## Blockers / Open Questions
-- Note: `docs/reference/` untracked local reference PDF exists outside Wave 0 commit scope; `verify-setup.py` requires a clean working tree.
+- Note: `docs/reference/` untracked local reference PDF exists outside commit scope; `verify-setup.py` reports only that untracked directory.

@@ -182,15 +182,26 @@ def parse_price_list(path: Path | str, supplier_key: str | None = None) -> Price
             raise IngestError("price list VAT treatment not found", src)
         vat_rate = Decimal(vm.group(1))
     items = []
-    for n, ln in enumerate(lines, start=1):
-        m = _ITEM_RE.match(ln.strip())
-        if not m:
-            continue
-        price = parse_money(m["price"], field="agreed price", source_file=src, source_row=n)
-        assert price is not None
-        items.append(PriceListItem(code=m["code"], description=m["desc"].strip(), unit_price=price,
-                                   basis=_tokens(m["desc"])[1], source_file=src, source_line=n,
-                                   line_text=ln.strip()))
+    idx = 0
+    while idx < len(lines):
+        ln = lines[idx].strip()
+        m = _ITEM_RE.match(ln)
+        used_lines = 1
+        row_text = ln
+        if not m and idx + 2 < len(lines):
+            candidate = f"{ln} {lines[idx + 1].strip()} {lines[idx + 2].strip()}"
+            m = _ITEM_RE.match(candidate)
+            if m:
+                used_lines = 3
+                row_text = candidate
+        if m:
+            n = idx + 1
+            price = parse_money(m["price"], field="agreed price", source_file=src, source_row=n)
+            assert price is not None
+            items.append(PriceListItem(code=m["code"], description=m["desc"].strip(), unit_price=price,
+                                       basis=_tokens(m["desc"])[1], source_file=src, source_line=n,
+                                       line_text=row_text))
+        idx += used_lines
     if not items:
         raise IngestError("no price-list rows found", src)
     key = supplier_key or supplier.split()[0].lower()
@@ -215,9 +226,21 @@ def match_item(price_list: PriceList, description: str) -> PriceListItem | None:
 
 
 def _locate(raw_lines: list[str], needle: str, start: int = 0) -> tuple[int | None, str]:
+    if not needle:
+        return None, ""
     for i in range(start, len(raw_lines)):
-        if needle and needle in raw_lines[i]:
-            return i + 1, raw_lines[i].strip()
+        line = raw_lines[i].strip()
+        if needle in line:
+            if "%" not in line and "£" not in line and i + 1 < len(raw_lines):
+                nxt = raw_lines[i + 1].strip()
+                if nxt.startswith("£") and needle.startswith("Total"):
+                    return i + 1, f"{line} {nxt}"
+                return i + 1, " ".join(ln.strip() for ln in raw_lines[i : min(i + 8, len(raw_lines))])
+            return i + 1, line
+    for i in range(start, len(raw_lines) - 1):
+        line = raw_lines[i].strip()
+        if needle in f"{line} {raw_lines[i + 1].strip()}":
+            return i + 1, " ".join(ln.strip() for ln in raw_lines[i : min(i + 9, len(raw_lines))])
     return None, ""
 
 

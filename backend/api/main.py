@@ -12,18 +12,24 @@ import base64
 import json
 import mimetypes
 import os
+import tempfile
 import urllib.request
+from decimal import Decimal
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
 from backend.engine import trust_shield as T
 from backend.engine.advise_engine import profit_to_cash, simulate_steamline
 from backend.engine.paths import PACK
 from backend.engine.workspace import get_workspace
+from backend.ingest.price_audit import audit_price_lists
+from backend.ingest.working_papers_export import export_working_papers
+from backend.security.pqc_mldsa import PQCAuditLedger, tamper_test, verify_offline_bundle
 
 app = FastAPI(title="Keane & Keith CloseOS", version="1.0.0")
 app.add_middleware(
@@ -173,6 +179,98 @@ def evidence_file(file_path: str):
 @app.get("/api/receipts/{file_path:path}")
 def receipt_image(file_path: str):
     return evidence_file(file_path)
+
+
+# ---------------------------------------------------------------- price-list audit
+@app.get("/api/security/price-audit")
+def security_price_audit():
+    report = audit_price_lists()
+    lines = []
+    for f in report.findings:
+        if f.claimed is None or f.verified is None:
+            continue
+        unit_var = (f.claimed - f.verified).quantize(Decimal("0.01"))
+        lines.append(
+            {
+                "supplier": f.supplier,
+                "invoice_id": f.invoice_id,
+                "line_description": f.description,
+                "agreed_unit_price_gbp": f"{f.verified:.2f}",
+                "billed_unit_price_gbp": f"{f.claimed:.2f}",
+                "variance_gbp": f"{unit_var:.2f}",
+                "status": "overcharge" if unit_var > Decimal("0") else "pass",
+                "code": f.code,
+                "source_file": f.source_file,
+            }
+        )
+    payload = report.to_dict()
+    payload["lines"] = lines
+    return payload
+
+
+# ---------------------------------------------------------------- working papers (.xlsx)
+@app.get("/api/exports/working-papers.xlsx")
+def export_q3_working_papers():
+    ws = get_workspace()
+    summary = ws.summary("Q3")
+    summary["period"] = "Q3"
+    summary["period_key"] = summary["vat_return"]["period_key"]
+    summary["vat_return"] = {
+        **summary["vat_return"],
+        "boxes": [
+            {**b, "amount_gbp": str(abs(Decimal(b["amount_gbp"])))} if b["box"] == 5 else b
+            for b in summary["vat_return"]["boxes"]
+        ],
+    }
+    summary["exceptions"] = ws.exceptions()
+    with tempfile.TemporaryDirectory() as tmp:
+        out_path = export_working_papers(summary, Path(tmp) / "Q3-working-papers.xlsx")
+        xlsx_bytes = out_path.read_bytes()
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="Q3-working-papers.xlsx"'},
+    )
+
+
+# ---------------------------------------------------------------- post-quantum audit seal (FIPS 204 ML-DSA-65)
+_PQC_SEED = b"ALFRD-CLOSEOS-LARKHALL-2026-SEED"
+
+
+def _build_pqc_ledger() -> PQCAuditLedger:
+    ws = get_workspace()
+    ledger = PQCAuditLedger.from_seed(_PQC_SEED)
+    for ev in ws.audit.events():
+        d = ev.to_dict()
+        ledger.append_event(ev.action, d, actor=ev.actor)
+    summary = ws.summary("Q3")
+    ledger.seal_vat_return(
+        summary["vat_return"],
+        period=summary["vat_return"]["period_key"],
+        actor="closeos-engine",
+    )
+    return ledger
+
+
+@app.get("/api/audit/pqc-bundle.json")
+def audit_pqc_bundle():
+    return _build_pqc_ledger().export_offline_bundle()
+
+
+@app.post("/api/audit/verify-pqc")
+def audit_verify_pqc():
+    ledger = _build_pqc_ledger()
+    bundle = ledger.export_offline_bundle()
+    return verify_offline_bundle(bundle, expected_public_key_fingerprint=ledger.public_key_fingerprint)
+
+
+@app.post("/api/audit/tamper-test")
+def audit_tamper_test(event_index: int = Query(0, ge=0)):
+    bundle = _build_pqc_ledger().export_offline_bundle()
+    try:
+        return tamper_test(bundle, event_index)
+    except (IndexError, ValueError) as exc:
+        raise HTTPException(422, str(exc))
 
 
 if __name__ == "__main__":

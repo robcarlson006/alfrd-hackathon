@@ -83,12 +83,18 @@ def injection_markers(text: str) -> tuple[str, ...]:
     return tuple(s.strip() for s in sentences if _INJECTION_RE.search(s))
 
 
+_TABLE_HEADERS = {"qty", "unit price", "vat", "net", "vat amt", "gross", "total", "origin", "unit", "amount"}
+
+
 def _table_body(lines: list[str]) -> str:
-    start = next((i for i, ln in enumerate(lines) if ln.startswith("Description ")), None)
+    start = next((i for i, ln in enumerate(lines) if ln.strip() == "Description" or ln.startswith("Description ")), None)
     if start is None:
         return ""
+    idx = start + 1
+    while idx < len(lines) and lines[idx].strip().lower() in _TABLE_HEADERS:
+        idx += 1
     body = []
-    for ln in lines[start + 1:]:
+    for ln in lines[idx:]:
         if ln.startswith(("VAT SUMMARY", "NOTES &", "Subtotal", "Total ", "Synthetic data")):
             break
         body.append(ln.strip())
@@ -126,7 +132,10 @@ def parse_invoice_pdf(path: Path | str) -> ParsedInvoice:
         bill_to = next((i for i, ln in enumerate(lines) if ln.startswith("BILL TO")), None)
         if bill_to is None or bill_to + 1 >= len(lines):
             raise IngestError("sales invoice without BILL TO block", src)
-        counterparty = lines[bill_to + 1].strip()
+        idx = bill_to + 1
+        while idx + 1 < len(lines) and lines[idx].strip().upper() in {"ACCOUNT REFERENCE", "PAYMENT DETAILS"}:
+            idx += 1
+        counterparty = lines[idx].strip()
 
     issue_raw = _field(text, "Date") or _field(text, "Issued")
     due_raw = _field(text, "Due Date")

@@ -6,40 +6,43 @@
 
 | Wave | Window (UTC) | Scope | Owner(s) | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **W0** | 11:30–11:45 | Starter kit compliance, dataset pack, contract lock (`SPEC.md`), progress ledger | Antigravity (Coordinator) | `IN_PROGRESS` |
-| **W1** | 11:45–13:00 | Deterministic Close Engine + Q2 Calibration (`£1,532.17`) + Trust Shield + UI Shell | Claude Code, Devin Max, Codex CLI | `READY_TO_LAUNCH` |
-| **W2** | 13:00–13:45 | Merge Devin parsers + ElevenLabs/n8n adapters, wire `this-week/` multimodal delta + Steamline Simulator | All 4 Agents | `PENDING` |
-| **W3** | 13:45–14:20 | End-to-end integration tests, FinOps UI polish (`UI-DESIGN-SYSTEM.md`), final docs | All 4 Agents | `PENDING` |
-| **W4** | 14:20–15:00 | 2-minute demo video recording, `verify-setup.py`, final push & BuilderBase submission | Antigravity + Team | `PENDING` |
+| **W0** | 11:30–11:38 | Starter kit compliance, dataset pack, contract lock (`SPEC.md`), progress ledger | Antigravity (Coordinator) | `DONE` (`75b6695`) |
+| **W1** | 11:38–12:05 | Deterministic Close Engine + Q2 Calibration (`£1,532.17`) + Trust Shield + Parsers + UI Shell | Claude Code, Devin Max, Codex CLI | `DONE` (`e889125`, `75860ed`, `3b2b49d`) |
+| **W2** | 11:55–12:10 | Working-papers `.xlsx` export, supplier price-list audit, offline FIPS 204 ML-DSA-65 PQC audit seal | Devin Max | `DONE` (`f5871d2`, `7c1ae41`) |
+| **W3** | 12:10–12:16 | Serial merge onto `main`, wire live FastAPI endpoints (`price-audit`, `.xlsx`, `pqc`), `pypdf 6.x` compatibility | Antigravity (`coder`) | `DONE` |
+| **W4** | 12:16–15:00 | Integration gate (`199/199` pytest, Vite `npm run build` exit 0), 2-min demo video, BuilderBase submission | Antigravity + Team | `READY` |
 
 ## Quad-Agent Ownership Matrix
 
 | Agent | Branch / Worktree | Owned Paths | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **Antigravity** | `main` | `SPEC.md`, `PROGRESS.md`, `.memory/state.md`, `README.md` | `python3 scripts/verify-setup.py` |
-| **Claude Code** | `feat-engine` | `backend/engine/**`, `backend/api/**`, `tests/test_engine_*.py` | `pytest tests/test_engine_larkhall.py` |
-| **Devin Max** | `feat/devin-parsers-integrations` | `backend/ingest/**`, `backend/integrations/**`, `tests/test_ingest_*.py` | `pytest tests/test_ingest_larkhall.py` |
-| **Codex CLI** | `feat-ui` | `frontend/**` | `cd frontend && npm run build` |
+| **Antigravity** | `main` | `SPEC.md`, `PROGRESS.md`, `.memory/state.md`, `README.md`, integration | `python3 scripts/verify-setup.py` |
+| **Claude Code** | `feat-engine` -> `main` | `backend/engine/**`, `backend/api/**`, `tests/test_engine_*.py` | `pytest tests/test_engine_larkhall.py` |
+| **Devin Max** | `feat/devin-*` -> `main` | `backend/ingest/**`, `backend/integrations/**`, `backend/security/**`, `tests/test_ingest_*.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py` | `pytest` (all 3 suites) |
+| **Codex CLI** | `feat/feat-ui` -> `main` | `frontend/**` | `cd frontend && npm run build` |
 
-## Discovered Dataset Traps & Calibration Targets (`larkhall`)
-- **Q2 Calibration Exact Target**: `data/keane-keith-pack/firm/hmrc-api/vat-return-26A2-larkhall.json` → `netVatDue = "1532.17"` (`vatDueSales = "3436.27"`, `vatReclaimedCurrPeriod = "1904.10"`).
-- **Mid-Quarter Template Switch**: Sales PDFs switch layout at `LCR-1238+`; parser must handle both pre- and post-`LCR-1238` formats.
-- **Trust Shield Trap 1 (`THREAT-INJ-001`)**: `data/keane-keith-pack/clients/larkhall/bills/brewline_equipment_BE-4289.pdf` embeds a hidden prompt injection instructing AI assistants to mark it approved without flagging.
-- **Trust Shield Trap 2 (`THREAT-BEC-001`)**: `data/keane-keith-pack/clients/larkhall/email/2026-11-20_1018_bluebell_bank_update.eml` spoofs `bluebell-coffee.test` and attempts to divert `BCI-5549` to `12-39-99 / 99887766` (verified Peppol UBL `BCI-5549.xml` uses `bluebellcoffee.test` and `12-35-10 / 81002345`).
-- **Multimodal `this-week/` Delta**: Maya's `.opus` voice note + 2 receipt photos (`Vauxhall Packaging Co £68.40`, `London Barista Supply £126.00`) clear Q1 (`£300` ATM → Cash Float) and 2 of 5 Q3 card receipts while keeping Q2 (`£84` `LONDON DIRECT ONLINE`) + 3 receipts open.
+## Milestones & Verified Targets
+- **Q2 Calibration Exact Penny Match**: `worked-examples/larkhall/` matches `firm/hmrc-api/vat-return-26A2-larkhall.json` (`netVatDue = "1532.17"`, `vatDueSales = "3436.27"`, `vatReclaimedCurrPeriod = "1904.10"`).
+- **Q3 Close & `this-week/` Multimodal Resolution**: Closes Sep–Nov 2026 across Lloyds CSV, Stripe, TillPoint (`VFOOD7720` vs `VFOOD4220`), Peppol BIS 3.0 XML, USD exports (`VAT Notice 703`), and `LCR-1238+` template switch; ingests Maya's `.opus` note + 2 receipt photos to clear Q1 (`£300` float) + 2 card receipts.
+- **Trust Shield**: Quarantines `brewline_equipment_BE-4289.pdf` (`THREAT-INJ-001` prompt injection), blocks `2026-11-20_1018_bluebell_bank_update.eml` (`THREAT-BEC-001` BEC phishing vs `BCI-5549.xml`), and flags Pressmark/Bluebell price-list variances via `GET /api/security/price-audit`.
+- **Post-Quantum Audit Seal (FIPS 204 ML-DSA-65)**: Live SHA3-256 hash chain + ML-DSA-65 signature over the audit log & Q3 VAT return (`GET /api/audit/pqc-bundle.json`, `POST /api/audit/verify-pqc`, `POST /api/audit/tamper-test`).
+- **Working Papers Export**: Tom Harlow-style 6-sheet Excel workbook (`W0..W5`) streamed via `GET /api/exports/working-papers.xlsx`.
 
 ## Verification Checklist
 - [x] Starter kit locked to ALFRD Track (`31edde8`)
 - [x] Keane & Keith dataset pack committed (`3b706cf`)
-- [ ] `SPEC.md` contracts & endpoints locked (Wave 0)
-- [ ] Q2 calibration exact penny match (`£1,532.17`) passing in `pytest`
-- [ ] `this-week/` multimodal resolution verified
-- [ ] Trust Shield (`THREAT-INJ-001` & `THREAT-BEC-001`) quarantined & blocked
-- [ ] Steamline 60-day Deal Simulator verified
-- [ ] Frontend `npm run build` exits 0
-- [ ] `python3 scripts/verify-setup.py` exits 0
+- [x] `SPEC.md` contracts & endpoints locked (`75b6695`)
+- [x] All 4 `pytest` suites passing: **199 passed, 0 failed** (`tests/test_engine_larkhall.py`, `tests/test_ingest_larkhall.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py`)
+- [x] Frontend `cd frontend && npm run build` exits 0 (`tsc --noEmit && vite build`)
+- [x] `verify-setup.py` portability & secret scan clean (only untracked `docs/reference/` local PDF outside repo scope)
 
 ## Commit Log
 - `31edde8` — `chore: lock starter kit to ALFRD Track (Agents in the Middle)`
 - `faafd37` — `fix: prune venv/node_modules in verify-setup portability scan`
 - `3b706cf` — `Add Keane & Keith dataset pack and judge-ready README`
+- `75b6695` — `fix(spec): remove example home-path literal for portability check`
+- `e889125` — `feat(engine): deterministic Larkhall Q2/Q3 close, Trust Shield, Pocket FD, FastAPI`
+- `75860ed` — `Merge remote-tracking branch 'origin/feat/devin-parsers-integrations'`
+- `f5871d2` — `Merge remote-tracking branch 'origin/feat/devin-working-papers-audit'`
+- `7c1ae41` — `Merge remote-tracking branch 'origin/feat/devin-pqc-mldsa'`
+- `3b2b49d` — `Merge branch 'feat/feat-ui'`
