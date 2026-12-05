@@ -4,9 +4,14 @@
 **Event:** ALFRD Hackathon (*"Building the Financial Infrastructure of Tomorrow"*), December 5, 2026 @ University of Westminster  
 **Route:** `Close (Level 3) + Chase (Level 2→3) + Advise (Level 2)`  
 **Clients:** `Larkhall Coffee Roasters Ltd + 5-Client Practice Queue`  
-**Already existed before 10:00:** `Starter kit templates/configs only (zero pre-built product code)`  
+**Already existed before 10:00:** `Starter kit only: agent configs (AGENTS.md, .claude/, .codex/, .devin/playbooks/), design tokens/docs (docs/UI-DESIGN-SYSTEM.md, templates/fintech-tokens.css, docs/DEVIN-PLAYBOOK.md, docs/DUO-WORKFLOW.md, docs/JUDGES-AND-STRATEGY.md), helper scripts (scripts/worktree.sh, scripts/verify-setup.py), and blank SPEC.md template.`  
 **Showcase:** `yes`  
 **Dataset Attribution:** `"Keane & Keith synthetic data, Alfrd"` (CC BY 4.0)
+
+### Pre-Hackathon Prep vs. Built During Hackathon
+- **Before 10:00 (Prep Only):** Agent instructions/configs (`AGENTS.md`, `.claude/`, `.codex/`, `.devin/playbooks/`), UI design tokens & workflow docs (`docs/UI-DESIGN-SYSTEM.md`, `templates/fintech-tokens.css`, `docs/DEVIN-PLAYBOOK.md`, `docs/DUO-WORKFLOW.md`, `docs/JUDGES-AND-STRATEGY.md`), helper scripts (`scripts/worktree.sh`, `scripts/verify-setup.py`), and the blank `SPEC.md` template.
+- **Built During Hackathon (10:00–15:00):** **Zero product code, data parsers, VAT rules, security checks, frontend UI, iOS app, voice modules, or tests existed before 10:00.**
+- **100% Post-10:00 Deliverables:** Every line of `backend/`, `frontend/`, `ios/`, `demo/`, `tests/`, `PROGRESS.md`, and `docs/CloseOS-Interactive-Guide.pdf` was built from scratch during the hackathon (verifiable in git history).
 
 ---
 
