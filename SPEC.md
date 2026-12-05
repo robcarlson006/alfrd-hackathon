@@ -72,7 +72,7 @@
 **Non-Negotiable Engineering Invariants**:
 1. **Zero `float` for money**: All arithmetic uses Python `decimal.Decimal` with `ROUND_HALF_UP`. All JSON monetary fields serialize as decimal strings (e.g. `"1532.17"`).
 2. **Auditability**: Every match, exception decision, security alert, and ingestion emits an immutable `AuditEvent`.
-3. **No Secrets / Portable Paths**: Never commit `.env` or hardcoded `/Users/...` home paths. Use repo-relative paths and `${ENV_VAR}` placeholders.
+3. **No Secrets / Portable Paths**: Never commit `.env` or hardcoded absolute user home paths. Use repo-relative paths and `${ENV_VAR}` placeholders.
 4. **Institutional FinOps UI**: Follow `docs/UI-DESIGN-SYSTEM.md` & `templates/fintech-tokens.css` (Wise / Linear / Stripe aesthetic; no purple/cyan gradients, no emojis).
 
 ---
