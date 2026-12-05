@@ -143,6 +143,14 @@ def _num(cell, value, fmt: str = MONEY_FMT) -> None:
     cell.number_format = fmt
 
 
+def _text(cell, value: Any):
+    """Write summary-supplied text as a literal string, never as an Excel formula."""
+    cell.value = value
+    if isinstance(value, str) and value.startswith("="):
+        cell.data_type = "s"
+    return cell
+
+
 def _bold_row(ws, row: int, ncols: int) -> None:
     from openpyxl.styles import Font
 
@@ -185,7 +193,7 @@ def _w0(ws, s: Mapping[str, Any], label: str, key: str, start: date, end: date) 
         if isinstance(v, Decimal):
             _num(c, v)
         else:
-            c.value = v
+            _text(c, v)
     ws.title = SHEETS[0]
 
 
@@ -195,7 +203,7 @@ def _w1(ws, s: Mapping[str, Any]) -> None:
            HEADERS["W1 Bank"])
     for r, m in enumerate(bank.get("months") or [], start=4):
         f = f"bank.months[{r - 4}]"
-        ws.cell(row=r, column=1, value=str(m["month"]))
+        _text(ws.cell(row=r, column=1), str(m["month"]))
         _num(ws.cell(row=r, column=2), money(m["opening_gbp"], f + ".opening_gbp"))
         _num(ws.cell(row=r, column=3), money(m["money_in_gbp"], f + ".money_in_gbp"))
         _num(ws.cell(row=r, column=4), money(m["money_out_gbp"], f + ".money_out_gbp"))
@@ -210,11 +218,11 @@ def _w2(ws, s: Mapping[str, Any], start: date, end: date) -> None:
     r = 4
     for i, ch in enumerate(rows):
         f = f"sales_channels[{i}]"
-        ws.cell(row=r, column=1, value=ch["channel"])
+        _text(ws.cell(row=r, column=1), ch["channel"])
         _num(ws.cell(row=r, column=2), money(ch["gross_gbp"], f + ".gross_gbp"))
         _num(ws.cell(row=r, column=3), money(ch["net_gbp"], f + ".net_gbp"))
         _num(ws.cell(row=r, column=4), _opt_money(ch, "vat_gbp", f + ".vat_gbp"))
-        ws.cell(row=r, column=5, value=ch.get("notes", ""))
+        _text(ws.cell(row=r, column=5), ch.get("notes", ""))
         r += 1
     ws.cell(row=r, column=1, value="TOTAL")
     for col in "BCD":
@@ -229,10 +237,10 @@ def _w3(ws, s: Mapping[str, Any], start: date, end: date) -> None:
     r = 4
     for i, p in enumerate(rows):
         f = f"purchases[{i}]"
-        ws.cell(row=r, column=1, value=p["category"])
+        _text(ws.cell(row=r, column=1), p["category"])
         _num(ws.cell(row=r, column=2), money(p["net_gbp"], f + ".net_gbp"))
         _num(ws.cell(row=r, column=3), _opt_money(p, "vat_gbp", f + ".vat_gbp"))
-        ws.cell(row=r, column=4, value=p.get("treatment", ""))
+        _text(ws.cell(row=r, column=4), p.get("treatment", ""))
         r += 1
     ws.cell(row=r, column=1, value="TOTAL")
     for col in "BC":
@@ -284,7 +292,7 @@ def _w4(ws, s: Mapping[str, Any], key: str, start: date, end: date) -> None:
         r = n + 3
         b = boxes[n]
         ws.cell(row=r, column=1, value=f"Box {n}")
-        ws.cell(row=r, column=2, value=b["label"])
+        _text(ws.cell(row=r, column=2), b["label"])
         if n == 3:
             _num(ws.cell(row=r, column=3), "=C4+C5")
         elif n == 5:
@@ -293,7 +301,7 @@ def _w4(ws, s: Mapping[str, Any], key: str, start: date, end: date) -> None:
             _num(ws.cell(row=r, column=3), b["whole"], POUNDS_FMT)
         else:
             _num(ws.cell(row=r, column=3), b["amount"])
-        ws.cell(row=r, column=4, value=b["source"] or ("Calculated" if n in (3, 5) else ""))
+        _text(ws.cell(row=r, column=4), b["source"] or ("Calculated" if n in (3, 5) else ""))
 
 
 def query_rows(s: Mapping[str, Any], raised_default: str) -> list[dict[str, Any]]:
@@ -329,11 +337,11 @@ def _w5(ws, s: Mapping[str, Any], label: str, end: date) -> None:
     for i, q in enumerate(query_rows(s, raised_default), start=1):
         r = i + 3
         ws.cell(row=r, column=1, value=i)
-        ws.cell(row=r, column=2, value=_uk(q.get("raised")))
-        ws.cell(row=r, column=3, value=q.get("item", ""))
-        ws.cell(row=r, column=4, value=q.get("asked_how", ""))
-        ws.cell(row=r, column=5, value=_uk(q.get("answered")) or "Open")
-        ws.cell(row=r, column=6, value=q.get("resolution", "")).alignment = Alignment(wrap_text=True)
+        _text(ws.cell(row=r, column=2), _uk(q.get("raised")))
+        _text(ws.cell(row=r, column=3), q.get("item", ""))
+        _text(ws.cell(row=r, column=4), q.get("asked_how", ""))
+        _text(ws.cell(row=r, column=5), _uk(q.get("answered")) or "Open")
+        _text(ws.cell(row=r, column=6), q.get("resolution", "")).alignment = Alignment(wrap_text=True)
 
 
 def build_working_papers(summary: Mapping[str, Any]):

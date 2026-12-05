@@ -361,3 +361,13 @@ def test_minimal_summary_and_json_loader(tmp_path):
     assert wb.sheetnames == list(SHEETS)
     assert wb["W2 Sales"]["A4"].value == "TOTAL"
     assert vat_boxes(s)[5]["amount"] == D("60.05")
+
+
+def test_summary_text_is_never_written_as_formula(tmp_path):
+    s = {"queries": [{"item": "=HYPERLINK(\"http://x\",\"y\")", "resolution": "=1+1"}],
+         "purchases": [{"category": "=cmd", "net_gbp": "1.00"}]}
+    out = export_working_papers(s, tmp_path / "wp.xlsx")
+    wb = openpyxl.load_workbook(out)
+    for cell in (wb["W5 Queries"]["C4"], wb["W5 Queries"]["F4"], wb["W3 Purchases"]["A4"]):
+        assert cell.data_type == "s" and cell.value.startswith("=")
+    assert wb["W3 Purchases"]["B5"].data_type == "f"
