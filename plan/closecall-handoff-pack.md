@@ -1,3 +1,5 @@
+> **Note (1:10 pm, 5 Dec): the product is now called Countersign.** This file still says CloseCall in places. For the latest, read LATEST.md and demo-plan.md.
+
 # CloseCall handoff pack
 
 ALFRD Hackathon, Sat 5 Dec 2026, University of Westminster. Written 12:15 pm, updated 12:40 pm by Claude for Pansh, Rob and the team. For the team's private repo only.

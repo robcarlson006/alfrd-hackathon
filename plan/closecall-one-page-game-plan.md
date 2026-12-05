@@ -1,3 +1,5 @@
+> **Note (1:10 pm, 5 Dec): the product is now called Countersign.** This file still says CloseCall in places. For the latest, read LATEST.md and demo-plan.md.
+
 # CloseCall: one-page game plan
 
 ALFRD Hackathon, Sat 5 Dec. Hacking ends **3 pm** (submit on BuilderBase). Finals 4 pm, room C2.12, top 3 only. Detail, sources and the full security checklist: [master plan](https://docs.google.com/document/d/1htg-3YUXytjXfHHPI43Kmzvdj2aa-yvV0xXHK8Nm4oU/edit).

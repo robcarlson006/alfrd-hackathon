@@ -1,3 +1,5 @@
+> **Note (1:10 pm, 5 Dec): the product is now called Countersign.** This file still says CloseCall in places. For the latest, read LATEST.md and demo-plan.md.
+
 # ALFRD master plan (Quick read + full plan)
 
 # Quick read: CloseCall at ALFRD
