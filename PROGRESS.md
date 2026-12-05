@@ -38,7 +38,7 @@
 - [x] Starter kit locked to ALFRD Track (`31edde8`)
 - [x] Keane & Keith dataset pack committed (`3b706cf`)
 - [x] `SPEC.md` contracts & endpoints locked (`75b6695`)
-- [x] All 6 `pytest` suites passing: **294 passed, 0 failed** (`tests/test_engine_larkhall.py`, `tests/test_ingest_larkhall.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py`, `tests/test_practice_triage.py`, `tests/test_api_contracts.py`)
+- [x] All 6 `pytest` suites passing: **301 passed, 0 failed** (`tests/test_engine_larkhall.py`, `tests/test_ingest_larkhall.py`, `tests/test_working_papers_audit.py`, `tests/test_pqc_mldsa.py`, `tests/test_practice_triage.py`, `tests/test_api_contracts.py`)
 - [x] Frontend `cd frontend && npm run build` exits 0 (`tsc --noEmit && vite build`)
 - [x] `GET /api/practice/queue` live across all 5 Keane & Keith clients + Jordan Lee `£3,000` Lie Detector
 - [x] `verify-setup.py` portability & secret scan clean (only untracked `docs/reference/` local PDF outside repo scope)

@@ -83,7 +83,7 @@ python3 scripts/verify-setup.py
 - **Link:** `TBD` *(<= 2 min Loom or unlisted YouTube walkthrough recorded before 15:00)*
 
 ### Evidence to Verify
-- **Run full backend & integration test suite (294 tests across 6 suites)**:
+- **Run full backend & integration test suite (301 tests across 6 suites)**:
   ```bash
   /usr/local/bin/python3 -m pytest
   ```
