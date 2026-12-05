@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import dataclasses
 import hashlib
 import re
@@ -46,6 +47,18 @@ def rel_source(path: Path | str) -> str:
         return p.relative_to(repo_root()).as_posix()
     except ValueError:
         return p.name
+
+
+def csv_rows(text: str) -> list[tuple[int, str, list[str]]]:
+    """(start_line, raw_record_text, cells) per non-blank CSV record; quoted newlines stay in one record."""
+    lines = text.splitlines(keepends=True)
+    reader = csv.reader(lines)
+    out, consumed = [], 0
+    for cells in reader:
+        start, consumed = consumed + 1, reader.line_num
+        if any(c.strip() for c in cells):
+            out.append((start, "".join(lines[start - 1:consumed]).rstrip("\r\n"), cells))
+    return out
 
 
 def sha256_hex(data: bytes | str) -> str:

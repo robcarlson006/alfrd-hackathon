@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import csv
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from .common import IngestError, RecordMixin, parse_money, rel_source, sha256_hex
+from .common import IngestError, RecordMixin, csv_rows, parse_money, rel_source, sha256_hex
 
 ACTIVITY_COLUMNS = ("available_on", "balance_transaction_id", "created", "currency", "description",
                     "fee", "gross", "net", "reporting_category")
@@ -49,10 +48,10 @@ def parse_stripe_csv(path: Path | str) -> list[StripeTransaction]:
     """Auto-detects payout reconciliation vs activity reports from the header."""
     path = Path(path)
     src = rel_source(path)
-    raw_lines = path.read_text(encoding="utf-8-sig").splitlines()
-    if not raw_lines:
+    rows = csv_rows(path.read_text(encoding="utf-8-sig"))
+    if not rows:
         raise IngestError("empty Stripe CSV", src)
-    header = tuple(h.strip() for h in next(csv.reader([raw_lines[0]])))
+    header = tuple(h.strip() for h in rows[0][2])
     if header == PAYOUT_COLUMNS:
         report_type = "payout_reconciliation"
     elif header == ACTIVITY_COLUMNS:
@@ -61,10 +60,7 @@ def parse_stripe_csv(path: Path | str) -> list[StripeTransaction]:
         raise IngestError(f"unrecognised Stripe header {list(header)}", src, 1)
 
     out: list[StripeTransaction] = []
-    for idx, line in enumerate(raw_lines[1:], start=2):
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
+    for idx, line, row in rows[1:]:
         if len(row) != len(header):
             raise IngestError(f"expected {len(header)} columns, got {len(row)}", src, idx)
         d = dict(zip(header, (c.strip() for c in row)))

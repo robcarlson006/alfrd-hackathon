@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from .common import IngestError, RecordMixin, parse_ddmmyyyy, parse_money, rel_source, sha256_hex
+from .common import IngestError, RecordMixin, csv_rows, parse_ddmmyyyy, parse_money, rel_source, sha256_hex
 
 LLOYDS_COLUMNS = (
     "Transaction Date", "Transaction Type", "Sort Code", "Account Number",
@@ -63,20 +61,17 @@ def parse_lloyds_csv(path: Path | str, *, id_prefix: str = "bank") -> list[BankT
     path = Path(path)
     src = rel_source(path)
     text = _decode(path.read_bytes())
-    lines = text.splitlines()
-    if not lines:
+    rows = csv_rows(text)
+    if not rows:
         raise IngestError("empty Lloyds CSV", src)
-    header = next(csv.reader([lines[0]]))
+    header = rows[0][2]
     header = [h.strip() for h in header]
     if tuple(header) != LLOYDS_COLUMNS:
         raise IngestError(f"unexpected Lloyds header {header}", src, 1)
 
     records: list[BankTransaction] = []
     prev_balance: Decimal | None = None
-    for idx, line in enumerate(lines[1:], start=2):
-        if not line.strip():
-            continue
-        row = next(csv.reader(io.StringIO(line)))
+    for idx, line, row in rows[1:]:
         if len(row) != len(LLOYDS_COLUMNS):
             raise IngestError(f"expected {len(LLOYDS_COLUMNS)} columns, got {len(row)}", src, idx)
         d = dict(zip(LLOYDS_COLUMNS, (c.strip() for c in row)))

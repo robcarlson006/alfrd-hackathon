@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import csv
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
-from .common import IngestError, RecordMixin, parse_ddmmyyyy, parse_decimal, parse_money, rel_source, sha256_hex
+from .common import IngestError, RecordMixin, csv_rows, parse_ddmmyyyy, parse_decimal, parse_money, rel_source, sha256_hex
 
 REQUIRED = ("Date", "Time", "Time Zone", "Category", "Item", "Qty", "Gross Sales", "Discounts",
             "Net Sales", "Tax", "Transaction ID", "Payment ID")
@@ -46,19 +45,16 @@ class TillItem(RecordMixin):
 def parse_tillpoint_csv(path: Path | str) -> list[TillItem]:
     path = Path(path)
     src = rel_source(path)
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    if not lines:
+    rows = csv_rows(path.read_text(encoding="utf-8-sig"))
+    if not rows:
         raise IngestError("empty TillPoint CSV", src)
-    header = [h.strip() for h in next(csv.reader([lines[0]]))]
+    header = [h.strip() for h in rows[0][2]]
     missing = [c for c in REQUIRED if c not in header]
     if missing:
         raise IngestError(f"TillPoint header missing {missing}", src, 1)
 
     out: list[TillItem] = []
-    for idx, line in enumerate(lines[1:], start=2):
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
+    for idx, line, row in rows[1:]:
         if len(row) != len(header):
             raise IngestError(f"expected {len(header)} columns, got {len(row)}", src, idx)
         d = dict(zip(header, (c.strip() for c in row)))
