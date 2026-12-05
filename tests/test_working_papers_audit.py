@@ -379,3 +379,11 @@ def test_default_filename_cannot_escape_export_dir(tmp_path):
     assert "/" not in name and "\\" not in name and ".." not in name
     out = export_working_papers(s, tmp_path)
     assert out.parent == tmp_path
+
+
+def test_box5_label_reflects_repayment():
+    s = {"vat_return": {"boxes": [{"box": 1, "amount_gbp": "100.00"}, {"box": 4, "amount_gbp": "250.00"}]}}
+    b5 = vat_boxes(s)[5]
+    assert b5["amount"] == D("150.00") and "reclaim" in b5["label"]
+    s["vat_return"]["boxes"][1]["amount_gbp"] = "40.00"
+    assert "to pay" in vat_boxes(s)[5]["label"]

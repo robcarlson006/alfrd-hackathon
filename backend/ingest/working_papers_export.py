@@ -69,6 +69,7 @@ VAT_BOX_LABELS = {
     7: "Total value of purchases ex VAT (whole pounds)", 8: "Total value of EU supplies ex VAT",
     9: "Total value of EU acquisitions ex VAT",
 }
+BOX5_RECLAIM_LABEL = "Net VAT to reclaim from HMRC (Box 4 - Box 3)"
 WHOLE_POUND_BOXES = {6, 7, 8, 9}
 
 
@@ -276,6 +277,8 @@ def vat_boxes(summary: Mapping[str, Any]) -> dict[int, dict[str, Any]]:
         raise WorkingPapersError(f"Box 5 {boxes[5]['amount']} != |Box 3 - Box 4| = {box5}")
     boxes.setdefault(3, {"amount": box3, "label": VAT_BOX_LABELS[3], "source": "Calculated"})
     boxes.setdefault(5, {"amount": box5, "label": VAT_BOX_LABELS[5], "source": "Calculated"})
+    if boxes[4]["amount"] > box3 and boxes[5]["label"] == VAT_BOX_LABELS[5]:
+        boxes[5]["label"] = BOX5_RECLAIM_LABEL
     for n in WHOLE_POUND_BOXES:
         exact = boxes[n]["amount"]
         whole = exact.to_integral_value(rounding=ROUND_DOWN)
