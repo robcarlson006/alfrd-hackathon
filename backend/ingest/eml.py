@@ -74,11 +74,14 @@ def bank_change_signal(text: str, window: int = 160) -> bool:
 
 
 def extract_bank_mentions(text: str) -> list[dict]:
-    """Ordered (sort_code, account) mentions; account paired with the nearest following sort code."""
+    """Ordered (sort_code, account) mentions; each sort code paired with the closest account within 120 chars."""
     out = []
+    accounts = list(_ACCT_RE.finditer(text))
     for sm in _SORT_RE.finditer(text):
         sort_code = "-".join(sm.groups())
-        am = _ACCT_RE.search(text, sm.end(), sm.end() + 120) or _ACCT_RE.search(text, max(0, sm.start() - 120), sm.start())
+        gap = lambda am: am.start() - sm.end() if am.start() >= sm.end() else sm.start() - am.end()  # noqa: E731
+        near = [am for am in accounts if 0 <= gap(am) <= 120]
+        am = min(near, key=gap) if near else None
         out.append({"sort_code": sort_code, "account": am.group(1) if am else None, "offset": sm.start()})
     if not out:
         for am in _ACCT_RE.finditer(text):
