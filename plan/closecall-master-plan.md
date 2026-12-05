@@ -12,6 +12,27 @@ The three tools, each solving a real problem. ElevenLabs: Sam hears the chase as
 Every component names the problem it solves for Sam or Fiona. Anything that can't is cut or moved to Stretch.
 Phone app: a PWA is a Should. A native iOS wrapper on Rob's iPhone through Xcode is a Stretch, only if every Must passes by 1:45 pm. No App Store or external TestFlight.
 Real-people questions: How would you want your accountant to chase a missing receipt? Would you answer a WhatsApp voice note? What would make you ignore it? Ask consent to quote by first name and business, record a voice reply only with consent, photograph a receipt only if shared, and take no phone numbers.
+### Competitors, niche and pain points (pitch and script inputs)
+From the research pass that ended at 12:37 pm. Each site was read today unless a date is given; prices are as the sites showed them then. Quotes are word for word as the research reported them; check each on its page before it goes on screen.
+Competitor 1, Karbon: practice software with client requests. Automatic reminders only on its Business plan, $89 per user a month billed annually. https://karbonhq.com/en-GB/pricing/
+Competitor 2, TaxDome: a client portal that sends reminders by SMS, from $1,500 a year for 150 clients. Its SMS page doesn't mention WhatsApp or voice notes. https://taxdome.com/sms and https://taxdome.com/pricing
+Competitor 3, Glasscubes (UK): a client portal promising "Automated reminders that get a response", from £96 a month plus £14.40 per user. Its reminder channels weren't found [UNVERIFIED]. https://glasscubes.com/accountancy/pricing/
+Competitor 4, Dext: collects receipts and lists a WhatsApp integration, from £2.50 per client a month. It captures documents; it doesn't ask questions or check answers. https://dext.com/uk/pricing/prepare
+Competitor 5, Serif: an AI email assistant for document chasing (AccountingWEB, 5 Jul). Email only. https://www.accountingweb.co.uk/tech/practice-software/serif-targets-accountings-inbox-problem
+Competitor 6, PracticeDraft: drafts WhatsApp and email chasers for staff to review (AccountingWEB, 1 Aug). An accountant replied that he built something similar in about 2 hours with Claude and that "there's no real moat". https://www.accountingweb.co.uk/any-answers/whatsapp-client-chasing-tool-feedback
+Competitor 7, Xero: "automatically calculates the CIS deductions on your bills and invoices." Its page doesn't say how it picks 20%, 30% or 0%. https://www.xero.com/uk/guides/construction-industry-scheme/
+Gap: none of the seven sites mentions checking a client's answer against the rule and handing doubtful answers to the accountant.
+Niche, in one sentence: CloseCall is for UK practices with CIS builder clients who reply on WhatsApp voice notes: it chases them, checks every answer against the rule, and hands the doubtful ones to the accountant.
+Growth path: CIS builders first, then other sole traders under Making Tax Digital. Dext already sells a plan for that group.
+No real moat in chasing: don't pitch CloseCall as a chaser. Drafting the message is the easy part. The part nobody has built is reading Sam's voice note, catching that his CIS answer doesn't add up, and stopping for Fiona. Frame it as owning one outcome: Sam's records complete and correct.
+Pain point 1, Alfrd's own site: an FCCA adviser told them "the half a capable person can assemble alone is not the half worth paying for." Demo moment: Fiona's handoff of a conflicting answer. https://alfrdhq.com/site.md
+Pain point 2, Alfrd's own site: a Xero partner said "nobody had ever asked him for a second ledger." Pitch line: CloseCall keeps no second set of books. https://alfrdhq.com/site.md
+Pain point 3, Alfrd careers page: they invite "a paragraph on what you think is wrong with accounting software." Our answer (our words, not theirs): chasing lives in one person's head. https://alfrdhq.com/careers
+Pain point 4, Haines Watts case study (AccountingWEB, 10 Jun): client information comes back "piecemeal." Demo moment: each client shows what's in and what's still owed. https://www.accountingweb.co.uk/community/industry-insights/chasing-clients-shouldnt-be-a-memory-test-a-case-study-from-haines-watts
+Pain point 5, ICAEW (Nov 2026): HMRC is contacting businesses about possible errors in their CIS returns, which makes the CIS check timely and helps on Trust. Demo moment: the CIS answer that doesn't add up. https://www.icaew.com/insights/tax-news/2026/nov-2026/businesses-asked-to-check-construction-industry-scheme-returns
+Pain point 6, Louis on X (2 Dec): "Very bullish on outcome-owning agents." Demo moment: the close, where Sam's records are complete and correct. https://x.com/lnv007/status/2127930798271877154
+Not confirmed: Alfrd's two job ads (Ontology and Accounts) couldn't be opened; Glasscubes' reminder channels weren't found; no X posts were found by Alfrd, Darshan, Sammi, cf0 or Alex Rashkov (only Louis posts there).
+### Decided between 11:30 am and noon
 This section holds what the team settled between 11:30 am and noon. Where it differs from the plan below, this section wins. The quick version is the [CloseCall: one-page game plan](https://claude.ai/artifact/MBMwLZJAnaDq3qb2DkWbmf).
 **Motto: accuracy over speed.** Every figure and claim in the build and the pitch has a source.
 ### Chase Level 3 and the scope rule

@@ -6,6 +6,10 @@ ALFRD Hackathon, Sat 5 Dec. Hacking ends **3 pm** (submit on BuilderBase). Final
 
 Alfrd stops and asks you. CloseCall gets the answer from the person who has it, in WhatsApp. Track 1, Chase route, aiming for Level 3.
 
+- **Niche:** UK practices with CIS builder clients who reply on WhatsApp voice notes. CloseCall chases them, checks every answer against the rule, and hands the doubtful ones to the accountant. Growth: CIS builders first, then other sole traders under Making Tax Digital.
+- **Competitors:** Karbon, TaxDome, Glasscubes, Dext, Serif, PracticeDraft and Xero chase or capture; none of their sites mentions checking the answer. An accountant on AccountingWEB (1 Aug) said of a WhatsApp chaser that "there's no real moat", so never pitch CloseCall as a chaser.
+- **Pain points:** client information comes back "piecemeal" (Haines Watts, 10 Jun); HMRC is contacting businesses about possible CIS return errors (ICAEW, Nov 2026); an FCCA adviser told Alfrd "the half a capable person can assemble alone is not the half worth paying for." Prices, sources and the demo moment for each pain point are in section 19 of the handoff pack.
+
 ## Team (four people) and the minute plan
 
 - **Pansh:** builder, then café (12:25 to about 1:15 pm); then the Pay change, design, judge quotes, script and video edit.

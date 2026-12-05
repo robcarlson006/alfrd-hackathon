@@ -1,6 +1,6 @@
 # CloseCall handoff pack
 
-ALFRD Hackathon, Sat 5 Dec 2026, University of Westminster. Written 12:15 pm, updated 12:30 pm by Claude for Pansh, Rob and the team. For the team's private repo only.
+ALFRD Hackathon, Sat 5 Dec 2026, University of Westminster. Written 12:15 pm, updated 12:40 pm by Claude for Pansh, Rob and the team. For the team's private repo only.
 
 Sources: the [master plan](https://docs.google.com/document/d/1htg-3YUXytjXfHHPI43Kmzvdj2aa-yvV0xXHK8Nm4oU/edit) (its "Update 11:55 am" section wins over older parts) and the [one-page game plan](https://claude.ai/artifact/MBMwLZJAnaDq3qb2DkWbmf). Anything marked **[UNVERIFIED]** has no checked source yet. Anything in **[brackets]** is a placeholder that code or a real person fills in. Never fill one with a guess.
 
@@ -41,6 +41,7 @@ Paste this whole file into Antigravity, with Rob's ideas in section 14 and Clint
 >
 > **Also produce, once the task list is running**
 > - the final 2-minute video script (section 13, 2:00 max, first person, every figure from the app);
+> - for the script and finals framing, use section 19: pitch CloseCall as the step after the chase (check every answer, hand doubtful ones to Fiona), not as a chaser, and tie each pain point to its demo moment;
 > - the finals version (3 minutes plus 1 minute of Q&A) with likely questions and answers;
 > - the recording run sheet: who clicks and says what at each timestamp, what's on each screen, the backup for each risky step;
 > - the README outline (section 17).
@@ -331,6 +332,8 @@ Every product component must name the problem it solves for Sam or Fiona. Anythi
 
 ### Draft 2-minute script (Pansh narrates; about 240 words)
 
+Framing from section 19: CloseCall owns one outcome, Sam's records complete and correct. Don't pitch it as a chaser.
+
 | Time | Screen | Words (first person) |
 |---|---|---|
 | 0:00–0:08 | Phone buzzes: a chase message from Fiona's practice | "Every month, an accountant chases a builder for the same three things. Alfrd stops and asks when the evidence won't carry an entry. But the person with the answer is on a building site." |
@@ -437,3 +440,42 @@ Four people, all busy the whole time. Rob, Clinton and Gabriel stay and code. Pa
 - **Quotes:** every judge and Alfrd quote needs a word-for-word check on its page (screenshot folder to come).
 - **Side quests:** the wording of all side quests except Injection-proof.
 - **Cap Newnham:** the "plain English" link is our inference.
+- **Competitor research (section 19):** every quote and price needs a check on its page; Alfrd's two job ads and Glasscubes' reminder channels weren't read.
+
+## 19. Competitors, niche and pain points (pitch and script inputs)
+
+Research read on each site today, in a pass that ended at 12:37 pm on Sat 5 Dec, unless a date is given. Prices are as each site showed them then. Quotes are word for word as the research reported them; check each on its page before it goes on screen.
+
+### Seven chasing tools, and the gap each leaves
+
+1. **Karbon:** practice software with client requests. Automatic reminders only on its Business plan, $89 per user a month billed annually. Source: https://karbonhq.com/en-GB/pricing/
+2. **TaxDome:** a client portal that sends reminders by SMS, from $1,500 a year for 150 clients. Its SMS page doesn't mention WhatsApp or voice notes. Sources: https://taxdome.com/sms and https://taxdome.com/pricing
+3. **Glasscubes (UK):** a client portal promising "Automated reminders that get a response", from £96 a month plus £14.40 per user. Its reminder channels weren't found (UNVERIFIED). Source: https://glasscubes.com/accountancy/pricing/
+4. **Dext:** collects receipts and lists a WhatsApp integration, from £2.50 per client a month. It captures documents; it doesn't ask questions or check answers. Source: https://dext.com/uk/pricing/prepare
+5. **Serif:** an AI email assistant for document chasing (AccountingWEB, 5 Jul). Email only. Source: https://www.accountingweb.co.uk/tech/practice-software/serif-targets-accountings-inbox-problem
+6. **PracticeDraft:** drafts WhatsApp and email chasers for staff to review (AccountingWEB, 1 Aug). An accountant replied that he built something similar in about 2 hours with Claude and that "there's no real moat". Source: https://www.accountingweb.co.uk/any-answers/whatsapp-client-chasing-tool-feedback
+7. **Xero:** "automatically calculates the CIS deductions on your bills and invoices." Its page doesn't say how it picks 20%, 30% or 0%. Source: https://www.xero.com/uk/guides/construction-industry-scheme/
+
+None of the seven sites mentions checking a client's answer against the rule and handing doubtful answers to the accountant.
+
+### Niche, in one sentence
+
+CloseCall is for UK practices with CIS builder clients who reply on WhatsApp voice notes: it chases them, checks every answer against the rule, and hands the doubtful ones to the accountant.
+
+- **Growth path:** CIS builders first, then other sole traders under Making Tax Digital. Dext already sells a plan for that group.
+- **Don't pitch CloseCall as a chaser.** The "no real moat" reply shows drafting a chase message is the easy part. The part nobody has built is reading Sam's voice note, catching that his CIS answer doesn't add up, and stopping for Fiona. Frame it as owning one outcome: Sam's records complete and correct.
+
+### Six pain points, each tied to a demo moment
+
+1. **Alfrd's own site:** an FCCA adviser told them "the half a capable person can assemble alone is not the half worth paying for." Demo moment: Fiona's handoff of a conflicting answer. Source: https://alfrdhq.com/site.md
+2. **Alfrd's own site:** a Xero partner said "nobody had ever asked him for a second ledger." Pitch line: CloseCall keeps no second set of books. Source: https://alfrdhq.com/site.md
+3. **Alfrd careers page:** they invite "a paragraph on what you think is wrong with accounting software." Our answer (our words, not theirs): chasing lives in one person's head. Source: https://alfrdhq.com/careers
+4. **Haines Watts case study (AccountingWEB, 10 Jun):** client information comes back "piecemeal." Demo moment: each client shows what's in and what's still owed. Source: https://www.accountingweb.co.uk/community/industry-insights/chasing-clients-shouldnt-be-a-memory-test-a-case-study-from-haines-watts
+5. **ICAEW (Nov 2026):** HMRC is contacting businesses about possible errors in their CIS returns. That makes the CIS check timely, which helps on Trust. Demo moment: the CIS answer that doesn't add up. Source: https://www.icaew.com/insights/tax-news/2026/nov-2026/businesses-asked-to-check-construction-industry-scheme-returns
+6. **Louis on X (2 Dec):** "Very bullish on outcome-owning agents." Demo moment: the close, where Sam's records are complete and correct. Source: https://x.com/lnv007/status/2127930798271877154
+
+### Not confirmed
+
+- Alfrd's two job ads (Ontology and Accounts) couldn't be opened.
+- Glasscubes' reminder channels weren't found.
+- No X posts were found by Alfrd, Darshan, Sammi, cf0 or Alex Rashkov; only Louis posts there.
