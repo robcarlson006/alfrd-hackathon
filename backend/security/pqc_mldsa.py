@@ -170,6 +170,7 @@ class PQCAuditLedger:
     def save_seed_file(self, path: str | os.PathLike) -> None:
         """Write the 32-byte private seed with 0600 permissions. Never commit this file."""
         fd = os.open(os.fspath(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as handle:
             handle.write(self.private_seed_bytes())
 
