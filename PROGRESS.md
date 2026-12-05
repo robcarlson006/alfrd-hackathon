@@ -28,6 +28,11 @@
 - **Post-Quantum Audit Seal (FIPS 204 ML-DSA-65)**: Live SHA3-256 hash chain + ML-DSA-65 signature over the audit log & Q3 VAT return (`GET /api/audit/pqc-bundle.json`, `POST /api/audit/verify-pqc`, `POST /api/audit/tamper-test`).
 - **Working Papers Export**: Tom Harlow-style 6-sheet Excel workbook (`W0..W5`) streamed via `GET /api/exports/working-papers.xlsx`.
 
+## Live Reviewer Feedback Incorporated
+- **Explicit Partner Accountability (Zero Bare `"auto"`)**: Replaced bare `"auto"` actor labels with `actor_type` (`deterministic_rule` | `ai_triage` | `human`), readable `actor_label` (`CloseOS Rule Engine`, `CloseOS Trust Shield`, `CloseOS Multimodal Triage`), and explicit `accountable_owner` (`Fiona Keane, ACA (Engagement Partner)` / `Tom Harlow, AAT (Senior Bookkeeper)`).
+- **Live Partner Sign-Off & PQC Re-Seal (`POST /api/audit/sign-off`)**: Added one-click **"Sign Off as Fiona Keane, ACA"** in Audit Trail that flips pending automated entries to `Signed Off`, appends an immutable human sign-off event, and re-seals + verifies the FIPS 204 ML-DSA-65 ledger.
+- **Interactive Post-Quantum Audit Seal Card**: Added **Post-Quantum Audit Seal (NIST FIPS 204 · ML-DSA-65)** panel in Audit Trail wired to live `Verify PQC Seal`, `Run 1p Tamper Test` (`InvalidSignature` proof), and `Download Bundle (.json)`.
+
 ## Verification Checklist
 - [x] Starter kit locked to ALFRD Track (`31edde8`)
 - [x] Keane & Keith dataset pack committed (`3b706cf`)

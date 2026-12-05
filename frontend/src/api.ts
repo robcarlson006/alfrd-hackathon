@@ -1,4 +1,6 @@
-import type { ConsoleApi, PriceAuditLine } from './types';
+import type {
+  ConsoleApi, PqcTamperResult, PqcVerifyResult, PriceAuditLine, SignOffResult,
+} from './types';
 
 export class ApiOfflineError extends Error {
   constructor() {
@@ -124,4 +126,26 @@ export async function fetchPriceAudit(signal?: AbortSignal): Promise<PriceAuditL
   const lines = isRecord(payload) ? payload.lines ?? payload.rows : payload;
   if (!Array.isArray(lines)) throw new Error('The API did not return a supplier price audit list.');
   return lines.map(parsePriceAuditLine);
+}
+
+export function signOffAudit(
+  reviewer = 'Fiona Keane, ACA (Engagement Partner)',
+  note?: string,
+): Promise<SignOffResult> {
+  return post<SignOffResult>('/audit/sign-off', note ? { reviewer, note } : { reviewer });
+}
+
+export function verifyPqc(): Promise<PqcVerifyResult> {
+  return post<PqcVerifyResult>('/audit/verify-pqc');
+}
+
+export function tamperTestPqc(): Promise<PqcTamperResult> {
+  return post<PqcTamperResult>('/audit/tamper-test');
+}
+
+export async function fetchPqcBundle(): Promise<Blob> {
+  const response = await requestResponse('/audit/pqc-bundle.json', {
+    headers: { Accept: 'application/json' },
+  });
+  return response.blob();
 }

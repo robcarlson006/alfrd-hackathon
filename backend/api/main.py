@@ -56,6 +56,11 @@ class SimBody(BaseModel):
     credit_facility_gbp: StrictInt | str = "0"
 
 
+class SignOffBody(BaseModel):
+    reviewer: str | None = None
+    note: str | None = None
+
+
 def _itw(include_this_week: bool | None) -> bool | None:
     return include_this_week
 
@@ -271,6 +276,24 @@ def audit_tamper_test(event_index: int = Query(0, ge=0)):
         return tamper_test(bundle, event_index)
     except (IndexError, ValueError) as exc:
         raise HTTPException(422, str(exc))
+
+
+@app.post("/api/audit/sign-off")
+def audit_sign_off(body: SignOffBody | None = None):
+    ws = get_workspace()
+    reviewer = (body.reviewer if body and body.reviewer else "Fiona Keane, ACA (Engagement Partner)")
+    note = (body.note if body and body.note else "")
+    count, ev = ws.audit.sign_off(reviewer=reviewer, note=note)
+    ledger = _build_pqc_ledger()
+    bundle = ledger.export_offline_bundle()
+    verified = verify_offline_bundle(bundle, expected_public_key_fingerprint=ledger.public_key_fingerprint)
+    return {
+        "signed_off_by": reviewer,
+        "events_signed": count,
+        "total_events": len(ws.audit),
+        "pqc_verified": bool(verified.get("valid")),
+        "audit_event": ev.to_dict(),
+    }
 
 
 if __name__ == "__main__":

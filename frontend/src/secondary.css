@@ -236,3 +236,46 @@
   gap: 8px 12px;
   padding: 12px 18px;
 }
+
+.pqc-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pqc-result-strip {
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-hover);
+}
+.pqc-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.pqc-metrics strong { color: var(--ink-primary); }
+.audit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audit-cell-stack {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.audit-owner-name {
+  font-size: 12px;
+  color: var(--ink-primary);
+}
+.button-primary {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+.button-primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+}

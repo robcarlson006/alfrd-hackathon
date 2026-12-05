@@ -423,3 +423,23 @@ class TestAPI:
             walk(client.get(url).json(), url)
         walk(client.post("/api/advise/steamline-sim").json(), "sim")
         json.dumps(client.get("/api/audit-log").json())
+
+    def test_audit_accountability_and_pqc_sign_off(self, client):
+        events = client.get("/api/audit-log").json()
+        assert len(events) > 0
+        for ev in events:
+            assert ev["actor_type"] in {"deterministic_rule", "ai_triage", "human"}
+            assert ev["actor_label"] and ev["actor_label"].lower() != "auto"
+            assert "Fiona Keane" in ev["accountable_owner"] or "Tom Harlow" in ev["accountable_owner"]
+            assert ev["sign_off_status"] in {"signed_off", "pending_partner_signoff"}
+
+        res = client.post("/api/audit/sign-off", json={"note": "Q3 partner sign-off"}).json()
+        assert res["pqc_verified"] is True
+        assert "Fiona Keane" in res["signed_off_by"]
+        assert res["audit_event"]["actor_type"] == "human"
+        assert res["audit_event"]["sign_off_status"] == "signed_off"
+
+        after = client.get("/api/audit-log").json()
+        assert all(ev["sign_off_status"] == "signed_off" for ev in after)
+        assert client.post("/api/audit/verify-pqc").json()["valid"] is True
+        assert client.post("/api/audit/tamper-test").json()["tamper_detected"] is True

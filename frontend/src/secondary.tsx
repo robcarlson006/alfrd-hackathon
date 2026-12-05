@@ -2,9 +2,11 @@ import { chronologicalAudit } from './filing';
 import { SupplierPriceAudit } from './SupplierPriceAudit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { FileText, LockKeyhole, Play } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileText, LockKeyhole, Play, ShieldCheck } from 'lucide-react';
+import { fetchPqcBundle, signOffAudit, tamperTestPqc, verifyPqc } from './api';
 import type {
-  Briefing, ConsoleApi, ProfitToCash, SecurityAlert, SimulationInput, SimulationResult,
+  AuditEvent, Briefing, ConsoleApi, PqcTamperResult, PqcVerifyResult, ProfitToCash, SecurityAlert,
+  SignOffResult, SimulationInput, SimulationResult,
 } from './types';
 import { Badge, ErrorNotice, gbp, Loading, Money } from './ui';
 import './secondary.css';
@@ -412,12 +414,39 @@ type BriefingOutput = {
   status: string;
 };
 
+function actorMeta(event: AuditEvent) {
+  const type = event.actor_type
+    ?? (/fiona|tom/i.test(event.actor) ? 'human' : /this[-_ ]week|voice|triage/i.test(event.action) ? 'ai_triage' : 'deterministic_rule');
+  const tag = type === 'human' ? 'Human' : type === 'ai_triage' ? 'AI Triage' : 'Deterministic';
+  const tone = type === 'human' ? 'matched' as const : type === 'ai_triage' ? 'warning' as const : 'neutral' as const;
+  const rawLabel = event.actor_label ?? event.actor;
+  const label = rawLabel.toLowerCase() === 'auto' ? 'CloseOS Rule Engine' : rawLabel;
+  return { tag, tone, label };
+}
+
+function signOffMeta(event: AuditEvent) {
+  const signed = event.sign_off_status === 'signed_off'
+    || (event.sign_off_status === undefined && /fiona|tom/i.test(event.actor));
+  return {
+    owner: event.accountable_owner ?? 'Fiona Keane, ACA (Engagement Partner)',
+    tone: signed ? 'matched' as const : 'warning' as const,
+    label: signed ? 'Signed Off' : 'Pending Sign-Off',
+  };
+}
+
 export function AuditTrail({ api, revision = 0 }: ApiProps & { revision?: number }) {
   const load = useCallback(() => api.audit(), [api]);
   const { resource, retry } = useResource(load, revision);
   const [briefing, setBriefing] = useState<BriefingOutput>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [signOffBusy, setSignOffBusy] = useState(false);
+  const [signOffResult, setSignOffResult] = useState<SignOffResult>();
+  const [signOffError, setSignOffError] = useState<unknown>();
+  const [pqcBusy, setPqcBusy] = useState<'verify' | 'tamper' | 'download' | null>(null);
+  const [pqcVerify, setPqcVerify] = useState<PqcVerifyResult>();
+  const [pqcTamper, setPqcTamper] = useState<PqcTamperResult>();
+  const [pqcError, setPqcError] = useState<unknown>();
   const player = useRef<HTMLAudioElement>(null);
   const briefingRequest = useRef(0);
   const localSpeech = useRef<SpeechSynthesisUtterance | null>(null);
@@ -482,20 +511,144 @@ export function AuditTrail({ api, revision = 0 }: ApiProps & { revision?: number
     }
   }
 
+  async function handleSignOff() {
+    if (signOffBusy) return;
+    setSignOffBusy(true);
+    setSignOffError(undefined);
+    try {
+      const result = await signOffAudit('Fiona Keane, ACA (Engagement Partner)');
+      setSignOffResult(result);
+      retry();
+    } catch (cause) {
+      setSignOffError(cause);
+    } finally {
+      setSignOffBusy(false);
+    }
+  }
+
+  async function handleVerifyPqc() {
+    if (pqcBusy) return;
+    setPqcBusy('verify');
+    setPqcError(undefined);
+    try {
+      setPqcVerify(await verifyPqc());
+    } catch (cause) {
+      setPqcError(cause);
+    } finally {
+      setPqcBusy(null);
+    }
+  }
+
+  async function handleTamperTest() {
+    if (pqcBusy) return;
+    setPqcBusy('tamper');
+    setPqcError(undefined);
+    try {
+      setPqcTamper(await tamperTestPqc());
+    } catch (cause) {
+      setPqcError(cause);
+    } finally {
+      setPqcBusy(null);
+    }
+  }
+
+  async function handleDownloadBundle() {
+    if (pqcBusy) return;
+    setPqcBusy('download');
+    setPqcError(undefined);
+    try {
+      const blob = await fetchPqcBundle();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'larkhall-pqc-audit-bundle.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setPqcError(cause);
+    } finally {
+      setPqcBusy(null);
+    }
+  }
+
   const events = resource?.value ? chronologicalAudit(resource.value) : undefined;
+  const pendingCount = events?.filter((ev) => signOffMeta(ev).label === 'Pending Sign-Off').length ?? 0;
 
   return <>
-    <header className="page-heading"><div><h1>Audit Trail</h1><p>Review close activity and play the morning briefing</p></div></header>
+    <header className="page-heading"><div><h1>Audit Trail</h1><p>Partner accountability, post-quantum cryptographic seal, and morning briefing</p></div></header>
+
+    <section className="finops-card secondary-panel" aria-labelledby="pqc-seal-title">
+      <header className="secondary-head">
+        <div>
+          <h2 id="pqc-seal-title" className="secondary-inline"><ShieldCheck size={15} aria-hidden="true" /> Post-Quantum Audit Seal (NIST FIPS 204 · ML-DSA-65)</h2>
+          <p>Offline-verifiable SHA3-256 hash chain + ML-DSA-65 signatures over the live audit log and Q3 VAT return.</p>
+        </div>
+        <div className="pqc-card-actions">
+          <button className="button" type="button" onClick={() => void handleVerifyPqc()} disabled={pqcBusy !== null}>
+            <CheckCircle2 size={14} aria-hidden="true" /> {pqcBusy === 'verify' ? 'Verifying…' : 'Verify PQC Seal'}
+          </button>
+          <button className="button" type="button" onClick={() => void handleTamperTest()} disabled={pqcBusy !== null}>
+            <AlertTriangle size={14} aria-hidden="true" /> {pqcBusy === 'tamper' ? 'Testing…' : 'Run 1p Tamper Test'}
+          </button>
+          <button className="button" type="button" onClick={() => void handleDownloadBundle()} disabled={pqcBusy !== null}>
+            <Download size={14} aria-hidden="true" /> Download Bundle (.json)
+          </button>
+        </div>
+      </header>
+      {pqcError !== undefined && <div className="pqc-result-strip"><ErrorNotice error={pqcError} /></div>}
+      {pqcVerify && <div className="pqc-result-strip" role="status">
+        <div className="secondary-pills">
+          <Badge tone={pqcVerify.valid ? 'matched' : 'mismatch'}>{pqcVerify.valid ? 'ML-DSA-65 Seal Valid' : 'Verification Failed'}</Badge>
+          <span className="secondary-note tabular-nums">{pqcVerify.algorithm}</span>
+        </div>
+        <div className="pqc-metrics tabular-nums">
+          <span>Verified events: <strong>{pqcVerify.verified_events}</strong></span>
+          <span>Public key: <strong>{pqcVerify.public_key_bytes} B</strong></span>
+          <span>Signature: <strong>{pqcVerify.signature_bytes} B</strong></span>
+          <span>Offline verified: <strong>{pqcVerify.offline_verified ? 'Yes' : 'No'}</strong></span>
+        </div>
+      </div>}
+      {pqcTamper && <div className="pqc-result-strip" role="status">
+        <div className="secondary-pills">
+          <Badge tone={pqcTamper.tamper_detected ? 'matched' : 'mismatch'}>
+            {pqcTamper.tamper_detected ? '1p Tamper Detected & Rejected' : 'Tamper Not Detected'}
+          </Badge>
+          <code className="tabular-nums">{pqcTamper.signature_error ?? 'InvalidSignature'}</code>
+        </div>
+        <div className="pqc-metrics tabular-nums">
+          <span>Mutated: <strong>{pqcTamper.original_amount} → {pqcTamper.tampered_amount}</strong> ({pqcTamper.field})</span>
+          <span>SHA3-256 broken: <strong>{pqcTamper.sha3_chain_broken ? 'Yes' : 'No'}</strong></span>
+          <span>ML-DSA-65 signature invalid: <strong>{pqcTamper.signature_invalid ? 'Yes' : 'No'}</strong></span>
+        </div>
+      </div>}
+    </section>
+
     <section className="finops-card secondary-panel" aria-labelledby="audit-title">
     <header className="secondary-head">
       <div>
         <h2 id="audit-title" className="secondary-inline"><LockKeyhole size={15} aria-hidden="true" /> Immutable audit log</h2>
-        <p>Chronological record of close decisions, security alerts and ingestion events.</p>
+        <p>Every automated rule, AI triage, and human partner sign-off with explicit accountability.</p>
       </div>
-      <button className="button" type="button" onClick={() => void playBriefing()} disabled={busy}>
-        <Play size={14} aria-hidden="true" /> {busy ? 'Preparing briefing…' : 'Play Morning Briefing'}
-      </button>
+      <div className="audit-actions">
+        <button className="button button-primary" type="button" onClick={() => void handleSignOff()} disabled={signOffBusy || pendingCount === 0}>
+          <CheckCircle2 size={14} aria-hidden="true" /> {signOffBusy ? 'Signing off…' : pendingCount > 0 ? `Sign Off as Fiona Keane, ACA (${pendingCount})` : 'All Entries Signed Off'}
+        </button>
+        <button className="button" type="button" onClick={() => void playBriefing()} disabled={busy}>
+          <Play size={14} aria-hidden="true" /> {busy ? 'Preparing briefing…' : 'Play Morning Briefing'}
+        </button>
+      </div>
     </header>
+    {signOffError !== undefined && <div className="briefing-output"><ErrorNotice error={signOffError} /></div>}
+    {signOffResult && <div className="briefing-output" role="status">
+      <div className="secondary-pills">
+        <Badge tone="matched">Partner Sign-Off Recorded</Badge>
+        <span className="secondary-note">
+          {signOffResult.signed_off_by} signed off {signOffResult.events_signed} automated entries · PQC ML-DSA-65 re-sealed ({signOffResult.pqc_verified ? 'verified' : 'pending'})
+        </span>
+      </div>
+    </div>}
     {error !== undefined && <div className="briefing-output"><ErrorNotice error={error} /></div>}
     {briefing && <div className="briefing-output">
       <div className="secondary-pills">
@@ -513,22 +666,37 @@ export function AuditTrail({ api, revision = 0 }: ApiProps & { revision?: number
     {events && events.length > 0 && <div className="secondary-scroll">
       <table className="secondary-table audit-table">
         <thead><tr>
-          <th scope="col">Timestamp (UTC)</th><th scope="col">Action</th><th scope="col">Actor</th>
-          <th scope="col">Source ID</th><th scope="col">Rule / Confidence</th><th scope="col" className="numeric">Delta</th>
-          <th scope="col">Note</th>
+          <th scope="col">Timestamp (UTC)</th><th scope="col">Action</th><th scope="col">Executed By</th>
+          <th scope="col">Accountable Owner</th><th scope="col">Source ID</th><th scope="col">Rule / Confidence</th>
+          <th scope="col" className="numeric">Delta</th><th scope="col">Note</th>
         </tr></thead>
-        <tbody>{events.map((event) => <tr key={event.event_id}>
-          <td>
-            <time dateTime={event.timestamp} title={event.timestamp} className="tabular-nums">{formatAuditTime(event.timestamp)}</time>
-            <code className="audit-meta secondary-note tabular-nums">{event.event_id}</code>
-          </td>
-          <td className="audit-action">{event.action.replaceAll('_', ' ')}</td>
-          <td>{event.actor}</td>
-          <td><code className="tabular-nums">{event.target_id}</code></td>
-          <td className="secondary-note tabular-nums">{event.rule_or_confidence}</td>
-          <td className="numeric"><Money value={event.delta_gbp} /></td>
-          <td className="secondary-note">{event.note}</td>
-        </tr>)}</tbody>
+        <tbody>{events.map((event) => {
+          const exec = actorMeta(event);
+          const owner = signOffMeta(event);
+          return <tr key={event.event_id}>
+            <td>
+              <time dateTime={event.timestamp} title={event.timestamp} className="tabular-nums">{formatAuditTime(event.timestamp)}</time>
+              <code className="audit-meta secondary-note tabular-nums">{event.event_id}</code>
+            </td>
+            <td className="audit-action">{event.action.replaceAll('_', ' ')}</td>
+            <td>
+              <div className="audit-cell-stack">
+                <Badge tone={exec.tone}>{exec.tag}</Badge>
+                <span className="secondary-note">{exec.label}</span>
+              </div>
+            </td>
+            <td>
+              <div className="audit-cell-stack">
+                <span className="audit-owner-name">{owner.owner}</span>
+                <Badge tone={owner.tone}>{owner.label}</Badge>
+              </div>
+            </td>
+            <td><code className="tabular-nums">{event.target_id}</code></td>
+            <td className="secondary-note tabular-nums">{event.rule_or_confidence}</td>
+            <td className="numeric"><Money value={event.delta_gbp} /></td>
+            <td className="secondary-note">{event.note}</td>
+          </tr>;
+        })}</tbody>
       </table>
     </div>}
     {events?.length === 0 && <div className="secondary-body">No audit events recorded.</div>}

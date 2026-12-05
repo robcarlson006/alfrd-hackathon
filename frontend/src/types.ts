@@ -30,10 +30,44 @@ export type ExceptionItem = {
   evidence: string | Record<string, unknown> | unknown[];
   suggested_action: string;
 };
+export type AuditActorType = 'deterministic_rule' | 'ai_triage' | 'human';
+export type AuditSignOffStatus = 'signed_off' | 'pending_partner_signoff';
 export type AuditEvent = Readonly<{
   event_id: string; timestamp: string; actor: string; action: string;
   target_id: string; rule_or_confidence: string; delta_gbp: string; note: string;
+  actor_type?: AuditActorType;
+  actor_label?: string;
+  accountable_owner?: string;
+  sign_off_status?: AuditSignOffStatus;
 }>;
+export type PqcVerifyResult = {
+  valid: boolean;
+  offline_verified: boolean;
+  algorithm: string;
+  verified_events: number;
+  public_key_bytes: number;
+  signature_bytes: number;
+  first_failure: string | null;
+};
+export type PqcTamperResult = {
+  event_index: number;
+  field: string;
+  original_amount: string;
+  tampered_amount: string;
+  original_event_sha3_256: string;
+  tampered_event_sha3_256: string;
+  sha3_chain_broken: boolean;
+  signature_invalid: boolean;
+  signature_error: string | null;
+  tamper_detected: boolean;
+};
+export type SignOffResult = {
+  signed_off_by: string;
+  events_signed: number;
+  total_events: number;
+  pqc_verified: boolean;
+  audit_event: AuditEvent;
+};
 export type DecisionResult = { exception: ExceptionItem; updated_summary: CloseSummary; audit_event: AuditEvent };
 export type IngestResult = {
   before_vs_after: {

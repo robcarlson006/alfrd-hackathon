@@ -325,7 +325,18 @@ function event(
   event_id: string, timestamp: string, actor: string, action: string, target_id: string, rule_or_confidence: string,
   delta_gbp: string, note: string,
 ): AuditEvent {
-  return Object.freeze({ event_id, timestamp, actor, action, target_id, rule_or_confidence, delta_gbp, note });
+  const isHuman = /fiona|tom/i.test(actor);
+  const isTriage = /this[-_ ]week|voice|triage/i.test(action);
+  const actor_type = isHuman ? 'human' : isTriage ? 'ai_triage' : 'deterministic_rule';
+  const actor_label = actor === 'auto' ? 'CloseOS Rule Engine' : actor;
+  const accountable_owner = /tom/i.test(actor)
+    ? 'Tom Harlow, AAT (Senior Bookkeeper)'
+    : 'Fiona Keane, ACA (Engagement Partner)';
+  const sign_off_status = isHuman ? 'signed_off' : 'pending_partner_signoff';
+  return Object.freeze({
+    event_id, timestamp, actor, action, target_id, rule_or_confidence, delta_gbp, note,
+    actor_type, actor_label, accountable_owner, sign_off_status,
+  });
 }
 
 const baseEvents: AuditEvent[] = [
