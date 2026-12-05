@@ -20,6 +20,8 @@ _BANK_TOPIC_RE = re.compile(r"bank(?:ing)?\s+(?:details|account)|payment\s+detai
 _CHANGE_RE = re.compile(r"\b(?:new|update[ds]?|updating|change[ds]?|changing|migrat(?:e|ed|ion|ing)|switch(?:ed|ing)?|replac(?:e|ed|ing)|moved?)\b", re.IGNORECASE)
 _FWD_FROM_RE = re.compile(r"^(?:>\s*)?From:\s*(?:.*?<)?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)>?\s*$", re.MULTILINE)
 _TAG_RE = re.compile(r"<[^>]+>")
+_RFC822_HDR_RE = re.compile(rb"(?im)^content-type:[ \t]*message/rfc822")
+_HDR_END_RE = re.compile(rb"\r?\n\r?\n")
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,19 @@ def _body_text(msg: EmailMessage) -> str:
     if part.get_content_subtype() == "html":
         content = _TAG_RE.sub(" ", content)
     return content.replace("\r\n", "\n").strip()
+
+
+def _raw_rfc822_bodies(data: bytes, boundary: str | None) -> list[bytes]:
+    """Original bytes of top-level message/rfc822 parts (re-serialising would refold headers / change EOLs)."""
+    if not boundary:
+        return []
+    delim = re.compile(rb"(?:\r?\n)?--" + re.escape(boundary.encode()) + rb"(?:--)?[ \t]*(?:\r?\n|$)")
+    out = []
+    for chunk in delim.split(data)[1:-1]:
+        sep = _HDR_END_RE.search(chunk)
+        if sep and _RFC822_HDR_RE.search(chunk[:sep.start()]):
+            out.append(chunk[sep.end():])
+    return out
 
 
 def bank_change_signal(text: str, window: int = 160) -> bool:
@@ -114,11 +129,14 @@ def parse_eml(path: Path | str) -> EmailRecord:
     haystack = f"{subject}\n{body}"
     mentions = extract_bank_mentions(haystack)
     attachments = []
+    raw_rfc822 = iter(_raw_rfc822_bodies(data, msg.get_boundary()))
     for att in msg.iter_attachments():
         payload = att.get_payload(decode=True)
         if payload is None:
-            inner = att.get_payload()
-            payload = b"".join(m.as_bytes() for m in inner) if isinstance(inner, list) else b""
+            payload = next(raw_rfc822, None)
+            if payload is None:
+                inner = att.get_payload()
+                payload = b"".join(m.as_bytes() for m in inner) if isinstance(inner, list) else b""
         attachments.append(EmailAttachment(att.get_filename(), att.get_content_type(), len(payload), sha256_hex(payload)))
     message_id = str(msg.get("Message-ID", "")).strip() or f"<sha256:{sha256_hex(data)[:16]}>"
     return EmailRecord(

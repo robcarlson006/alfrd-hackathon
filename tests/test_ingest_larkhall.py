@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 import socket
@@ -583,8 +584,14 @@ def test_eml_attached_message_is_hashed(tmp_path):
            "Content-Type: multipart/mixed; boundary=\"BB\"\r\n\r\n--BB\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
            "--BB\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"orig.eml\"\r\n\r\n"
            "From: c@z.test\r\nSubject: inner\r\n\r\ninner body\r\n--BB--\r\n")
+    long_subject = "Subject: " + "x " * 60
+    raw_long = raw.replace("Subject: inner", long_subject)
+    att_long = parse_eml(_write(tmp_path, "g.eml", raw_long)).attachments[0]
+    inner_long = f"From: c@z.test\r\n{long_subject}\r\n\r\ninner body".encode()
+    assert att_long.sha256 == hashlib.sha256(inner_long).hexdigest()
     att = parse_eml(_write(tmp_path, "f.eml", raw)).attachments[0]
-    assert att.size_bytes > 0 and att.sha256 != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    inner = b"From: c@z.test\r\nSubject: inner\r\n\r\ninner body"
+    assert (att.size_bytes, att.sha256) == (len(inner), hashlib.sha256(inner).hexdigest())
 
 
 def test_csv_quoted_newline_stays_one_record(tmp_path):
