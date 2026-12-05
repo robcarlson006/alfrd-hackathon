@@ -159,14 +159,19 @@ def load_bank_lines(path: Path | str | None = None) -> list[dict[str, Any]]:
 
 
 def bank_summary(lines: list[dict[str, Any]]) -> dict[str, Any]:
-    money_in = sum((l["amount_gbp"] for l in lines if l["amount_gbp"] > 0), Decimal("0.00"))
-    money_out = sum((-l["amount_gbp"] for l in lines if l["amount_gbp"] < 0), Decimal("0.00"))
+    """Settled cash movement; pending (unsettled) lines are reported separately, not counted in net."""
+    pending = [l for l in lines if str(l.get("status") or "").lower() == "pending"]
+    settled = [l for l in lines if str(l.get("status") or "").lower() != "pending"]
+    money_in = sum((l["amount_gbp"] for l in settled if l["amount_gbp"] > 0), Decimal("0.00"))
+    money_out = sum((-l["amount_gbp"] for l in settled if l["amount_gbp"] < 0), Decimal("0.00"))
     dates = sorted(l["date"] for l in lines)
     return {
         "line_count": len(lines),
         "money_in": money_str(money_in),
         "money_out": money_str(money_out),
         "net": money_str(money_in - money_out),
+        "pending_count": len(pending),
+        "pending_net": money_str(sum((l["amount_gbp"] for l in pending), Decimal("0.00"))),
         "unclassified_count": sum(1 for l in lines if l.get("type") == "other"),
         "first_date": dates[0] if dates else None,
         "last_date": dates[-1] if dates else None,
@@ -186,7 +191,7 @@ _ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixt
              "nineteenth": 19, "twentieth": 20, "thirtieth": 30}
 _MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july",
                                        "august", "september", "october", "november", "december"), start=1)}
-_NUM_AMOUNT_RE = re.compile(r"£\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)")
+_NUM_AMOUNT_RE = re.compile(r"£\s?(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)")
 _WORD_AMOUNT_RE = re.compile(
     r"\b((?:(?:" + "|".join(sorted(set(_ONES) | set(_SCALES) - {"k"}, key=len, reverse=True))
     + r")(?:[\s-]+(?:and[\s-]+)?)?)+)(?=\s|$|[,.!?])", re.IGNORECASE)
@@ -282,14 +287,15 @@ def _claims(units: list[str], year: int) -> list[dict[str, Any]]:
 
 
 def _find_bank_line(lines: list[dict[str, Any]], client: str, amount: Decimal, on: date | None) -> dict | None:
-    for l in lines:
-        if l.get("client") == client and l["amount_gbp"] == amount and (on is None or l["date"] == on.isoformat()):
-            return l
-    return None
+    """The single bank line matching client, amount and (if known) date; None when absent or ambiguous."""
+    hits = [l for l in lines if l.get("client") == client and l["amount_gbp"] == amount
+            and (on is None or l["date"] == on.isoformat())]
+    return hits[0] if len(hits) == 1 else None
 
 
 def lie_detector(email_path: Path | str, transcript_path: Path | str, *, client_slug: str = "jordan-lee",
-                 bank_lines: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+                 bank_lines: list[dict[str, Any]] | None = None,
+                 now: datetime | None = None) -> list[dict[str, Any]]:
     """Cross-check the claims in a client's (AI-assistant) email against the client's own voice note.
 
     Returns one CRITICAL flag per amount where the two sources classify the same money differently."""
@@ -300,6 +306,7 @@ def lie_detector(email_path: Path | str, transcript_path: Path | str, *, client_
     email_claims = _claims(_paragraphs(email.body_text), year)
     note_claims = _claims(_sentences(note.text), year)
     lines = bank_lines if bank_lines is not None else load_bank_lines()
+    detected_at = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
     flags = []
     for ec in email_claims:
         for nc in note_claims:
@@ -342,7 +349,8 @@ def lie_detector(email_path: Path | str, transcript_path: Path | str, *, client_
                     "source_file": rel_source(pack_root().joinpath(*BANK_LINES_REL)), "source_row": bank["_line"],
                 },
                 "audit": {"source_id": flag_id, "rule_or_confidence": "deterministic:amount+date match, classification mismatch",
-                          "delta": money_str(ec["amount"]), "actor": "practice_triage.lie_detector"},
+                          "delta": money_str(ec["amount"]), "timestamp": detected_at,
+                          "actor": "practice_triage.lie_detector"},
             })
     return _jsonable(flags)
 
@@ -376,7 +384,7 @@ def _risk(next_dl: Deadline | None, as_of: date, critical: bool) -> tuple[str, l
 
 
 def build_client_entry(slug: str, *, as_of: date, deadlines: list[Deadline], queries: list[QueryItem],
-                       bank_lines: list[dict[str, Any]], pack: Path) -> dict[str, Any]:
+                       bank_lines: list[dict[str, Any]], pack: Path, now: datetime | None = None) -> dict[str, Any]:
     name = CLIENTS[slug]
     mine = sorted((d for d in deadlines if d.client_name == name), key=lambda d: (d.due_date, d.source_row))
     open_dls = [d for d in mine if d.is_open]
@@ -387,7 +395,7 @@ def build_client_entry(slug: str, *, as_of: date, deadlines: list[Deadline], que
     if slug == "jordan-lee":
         email, note = pack.joinpath(*JORDAN_ASSISTANT_EML), pack.joinpath(*JORDAN_VOICE_NOTE)
         if email.is_file() and note.is_file():
-            flags = lie_detector(email, note, client_slug=slug, bank_lines=bank_lines)
+            flags = lie_detector(email, note, client_slug=slug, bank_lines=bank_lines, now=now)
     critical = [f for f in flags if f["severity"] == "CRITICAL"]
     risk_level, reasons = _risk(next_dl, as_of, bool(critical))
     days = (next_dl.due_date - as_of).days if next_dl else None
@@ -430,9 +438,13 @@ def _rank_key(entry: dict[str, Any]) -> tuple:
             -entry["open_decisions_count"], entry["client_slug"])
 
 
-def get_practice_queue(as_of: date | None = None, pack_dir: Path | str | None = None) -> dict[str, Any]:
-    """Fiona's ranked Monday queue across all five clients (JSON-serialisable; money as decimal strings)."""
+def get_practice_queue(as_of: date | None = None, pack_dir: Path | str | None = None,
+                       now: datetime | None = None) -> dict[str, Any]:
+    """Fiona's ranked Monday queue across all five clients (JSON-serialisable; money as decimal strings).
+
+    `now` stamps audit records (defaults to the current UTC time); pass it for reproducible output."""
     as_of = as_of or DEFAULT_AS_OF
+    now = now or datetime.now(timezone.utc)
     pack = Path(pack_dir) if pack_dir else pack_root()
     deadlines = parse_deadlines(pack.joinpath(*DEADLINES_REL))
     queries = parse_query_list(pack.joinpath(*QUERY_LIST_REL))
@@ -442,12 +454,13 @@ def get_practice_queue(as_of: date | None = None, pack_dir: Path | str | None = 
     if missing:
         raise IngestError(f"clients missing from deadlines tracker: {missing}", rel_source(pack.joinpath(*DEADLINES_REL)))
     entries = sorted((build_client_entry(s, as_of=as_of, deadlines=deadlines, queries=queries,
-                                         bank_lines=bank_lines, pack=pack) for s in CLIENTS), key=_rank_key)
+                                         bank_lines=bank_lines, pack=pack, now=now) for s in CLIENTS), key=_rank_key)
     for rank, e in enumerate(entries, start=1):
         e["rank"] = rank
     critical = [f for e in entries for f in e["flags"] if f["severity"] == "CRITICAL"]
     return _jsonable({
         "as_of": as_of,
+        "generated_at": now.isoformat(timespec="seconds"),
         "generated_by": "backend.ingest.practice_triage",
         "reviewer": "Fiona Keane",
         "client_count": len(entries),

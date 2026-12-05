@@ -6,7 +6,7 @@ import ast
 import json
 import shutil
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,6 +23,7 @@ PACK = ROOT / "data" / "keane-keith-pack"
 MODULE = ROOT / "backend" / "ingest" / "practice_triage.py"
 EMAIL = PACK.joinpath(*pt.JORDAN_ASSISTANT_EML)
 NOTE = PACK.joinpath(*pt.JORDAN_VOICE_NOTE)
+NOW = datetime(2026, 12, 7, 8, 0, tzinfo=timezone.utc)
 SLUGS = {"larkhall", "hughes", "carter", "marram-moth", "jordan-lee"}
 
 needs_pack = pytest.mark.skipif(not (PACK / "this-week").is_dir(), reason="Keane & Keith data pack not present")
@@ -31,7 +32,7 @@ pytestmark = needs_pack
 
 @pytest.fixture(scope="module")
 def queue():
-    return pt.get_practice_queue()
+    return pt.get_practice_queue(now=NOW)
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +75,7 @@ def test_queue_is_json_serialisable_with_no_floats(queue):
 
 
 def test_queue_is_deterministic(queue):
-    assert pt.get_practice_queue() == queue
+    assert pt.get_practice_queue(now=NOW) == queue
 
 
 def test_ranking_by_risk_then_deadline(queue):
@@ -154,6 +155,13 @@ def test_bank_summary_per_client(by_slug):
         assert Decimal(b["money_in"]).as_tuple().exponent == -2
 
 
+def test_bank_summary_excludes_pending_lines(by_slug):
+    jl = by_slug["jordan-lee"]["bank"]
+    assert jl["pending_count"] == 4 and jl["pending_net"] == "-280.75"
+    booked = [l for l in pt.load_bank_lines() if l["client"] == "jordan-lee" and l["status"] == "Booked"]
+    assert Decimal(jl["net"]) == sum((l["amount_gbp"] for l in booked), Decimal("0.00"))
+
+
 # --------------------------------------------------------------------------- lie detector
 
 def test_words_to_amount():
@@ -199,9 +207,15 @@ def test_lie_detector_links_bank_line():
 
 
 def test_lie_detector_emits_audit_record():
-    audit = pt.lie_detector(EMAIL, NOTE)[0]["audit"]
-    assert {"source_id", "rule_or_confidence", "delta", "actor"} <= audit.keys()
-    assert audit["delta"] == "3000.00"
+    audit = pt.lie_detector(EMAIL, NOTE, now=NOW)[0]["audit"]
+    assert {"source_id", "rule_or_confidence", "delta", "timestamp", "actor"} <= audit.keys()
+    assert audit["delta"] == "3000.00" and audit["timestamp"] == "2026-12-07T08:00:00+00:00"
+    assert datetime.fromisoformat(pt.lie_detector(EMAIL, NOTE)[0]["audit"]["timestamp"]).tzinfo is not None
+
+
+def test_queue_stamps_generated_at_and_flag_audit(queue):
+    assert queue["generated_at"] == "2026-12-07T08:00:00+00:00"
+    assert queue["critical_flags"][0]["audit"]["timestamp"] == queue["generated_at"]
 
 
 def test_jordan_is_critical_and_headlined(by_slug, queue):
@@ -224,6 +238,36 @@ def test_no_flag_when_amounts_differ(tmp_path):
     note = tmp_path / "other.txt"
     note.write_text("The two grand on the sixth of November, that was my own savings.", encoding="utf-8")
     assert pt.lie_detector(EMAIL, note) == []
+
+
+@pytest.mark.parametrize("text", ["£3,000.00", "£3000.00", "£3000", "£ 3,000"])
+def test_lie_detector_reads_grouped_and_ungrouped_amounts(tmp_path, text):
+    email = tmp_path / "assistant.eml"
+    email.write_text(
+        "From: Jordan's AI assistant <assistant@jordanlee.test>\nTo: fiona@keane-keith.test\n"
+        "Subject: Re: November queries\nDate: Tue, 01 Dec 2026 09:14:00 +0000\nMessage-ID: <t@test>\n"
+        "Content-Type: text/plain; charset=\"utf-8\"\nContent-Transfer-Encoding: 8bit\n\n"
+        f"1. {text} received on 6 November from J LEE: this is a client payment. Please record it as income.\n",
+        encoding="utf-8")
+    flags = pt.lie_detector(email, NOTE)
+    assert [f["amount"] for f in flags] == ["3000.00"]
+
+
+def test_undated_claims_only_link_an_unambiguous_bank_line(tmp_path):
+    email = tmp_path / "assistant.eml"
+    email.write_text(
+        "From: assistant@jordanlee.test\nSubject: Re\nDate: Tue, 01 Dec 2026 09:14:00 +0000\n"
+        "Content-Type: text/plain; charset=\"utf-8\"\nContent-Transfer-Encoding: 8bit\n\n"
+        "1. £3,000.00 from J LEE is a client payment. Please record it as income.\n", encoding="utf-8")
+    note = tmp_path / "note.txt"
+    note.write_text("The three grand, that's not a client, that was my own savings.", encoding="utf-8")
+    line = {"client": "jordan-lee", "amount_gbp": Decimal("3000.00"), "description": "FPI J LEE",
+            "type": "other", "_line": 1}
+    one = [dict(line, id="a", date="2026-11-06")]
+    two = one + [dict(line, id="b", date="2026-11-20")]
+    flag = pt.lie_detector(email, note, bank_lines=one, now=NOW)[0]
+    assert flag["transaction_date"] is None and flag["bank_line"]["id"] == "a"
+    assert pt.lie_detector(email, note, bank_lines=two, now=NOW)[0]["bank_line"] is None
 
 
 def test_other_clients_have_no_critical_flags(by_slug):
