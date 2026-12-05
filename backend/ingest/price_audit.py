@@ -315,15 +315,19 @@ def q3_bill_documents(client_dir: Path, supplier_key: str) -> list[tuple[Path, s
 
 
 def _overcharges(findings: Iterable[PriceFinding]) -> list[PriceFinding]:
-    """Positive price/VAT findings, counting a charge once when both PDF and Peppol copies show it."""
-    seen: set[tuple] = set()
+    """Positive price/VAT findings. A charge repeated on an invoice's PDF and Peppol copies counts once;
+    repeated lines within one document each count (per charge: max occurrences in any single document)."""
+    per_doc: dict[tuple, dict[str, int]] = {}
+    counted: dict[tuple, int] = {}
     out = []
     for f in findings:
         if f.code not in ("price_variance", "vat_rate_mismatch") or f.delta_gross_gbp <= 0:
             continue
         key = (f.supplier, f.invoice_id, f.code, f.price_list_code, f.quantity, f.claimed, f.verified)
-        if key not in seen:
-            seen.add(key)
+        docs = per_doc.setdefault(key, {})
+        docs[f.source_file] = docs.get(f.source_file, 0) + 1
+        if docs[f.source_file] > counted.get(key, 0):
+            counted[key] = docs[f.source_file]
             out.append(f)
     return out
 

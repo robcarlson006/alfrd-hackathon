@@ -400,6 +400,8 @@ def test_overcharge_shown_on_pdf_and_peppol_counted_once(report):
     [f] = [f for f in report.findings if f.code == "price_variance"]
     twin = dataclasses.replace(f, id="PRICE-999", source_file="bills/e-invoices/PM-2026-1018.xml")
     assert _overcharges([f, twin]) == [f]
+    repeat = dataclasses.replace(f, id="PRICE-998", source_line=(f.source_line or 0) + 1)
+    assert _overcharges([f, twin, repeat]) == [f, repeat]
 
 
 def test_pdf_document_links_einvoice_mismatch(report):
