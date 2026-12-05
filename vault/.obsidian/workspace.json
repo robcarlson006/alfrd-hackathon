@@ -1,0 +1,222 @@
+{
+  "main": {
+    "id": "0855d9735a49ee09",
+    "type": "split",
+    "children": [
+      {
+        "id": "8c4f2b359c03e8a5",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "fdfc3189de533309",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "6c26290cba2994c9",
+    "type": "split",
+    "children": [
+      {
+        "id": "f78861152a3d1cfa",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "6113dc7987f0ceed",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "e87d47ca028c2211",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "48c7237efdaf48f2",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "right": {
+    "id": "fe0c0f1ea569f066",
+    "type": "split",
+    "children": [
+      {
+        "id": "9faec791b75c0d73",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "d27a6fec73b7aaeb",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "f06792e8ac7ec917",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "bb62bcd3ea295ea5",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "4904ec5fb62c9ddd",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "a4cb9fd863ea93f6",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "fdfc3189de533309",
+  "lastOpenFiles": [
+    "clients/carter.md",
+    "system-overview.md",
+    "firm/routes.md",
+    "problems/accountant-interview.md",
+    "problems/pitch-lines.md",
+    "problems/e-invoicing-2029.md",
+    "problems/january-tax-bill.md",
+    "problems/common-vat-mistakes.md",
+    "problems/client-ai-assistants.md",
+    "problems/platform-seller-reporting.md",
+    "problems/ai-trust-gap.md",
+    "problems/prompt-injection-documents.md",
+    "problems/invoice-redirection-fraud.md",
+    "problems/xero-quickbooks-gap.md",
+    "problems/staff-shortage.md",
+    "problems/mtd-quarterly-workload.md",
+    "problems/chasing-clients.md",
+    "problems/problems.md",
+    "problems",
+    "resources/real-world-problems.md",
+    "00-index.md",
+    "build/tasks.md",
+    "build",
+    "firm/judging.md",
+    "firm/side-quests.md",
+    "firm/firm-wide.md",
+    "firm/deadlines.md",
+    "firm/checklists.md",
+    "firm",
+    "clients",
+    "people",
+    "sources",
+    "rules",
+    "issues"
+  ]
+}
